@@ -10,7 +10,7 @@ cron (cron-job.org), который в нужное время открывае�
 """
 import hmac
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 from sqlalchemy import select
 
 from . import config
@@ -31,8 +31,9 @@ TEXTS = {
 
 
 @router.api_route("/cron/mood", methods=["GET", "POST"])
-async def mood_reminder(slot: str, key: str = "", force: bool = False, weekly: bool = False):
-    if not config.CRON_SECRET or not hmac.compare_digest(key, config.CRON_SECRET):
+async def mood_reminder(slot: str, key: str = "", force: bool = False, weekly: bool = False,
+                        x_cron_key: str | None = Header(default=None)):
+    if not config.CRON_SECRET or not hmac.compare_digest(x_cron_key or key, config.CRON_SECRET):
         raise HTTPException(403)
     if slot not in TEXTS:
         raise HTTPException(400, "slot = morning | evening")
@@ -134,8 +135,8 @@ ANNOUNCEMENTS = {
 
 
 @router.api_route("/cron/announce", methods=["GET", "POST"])
-async def announce(v: str, key: str = ""):
-    if not config.CRON_SECRET or not hmac.compare_digest(key, config.CRON_SECRET):
+async def announce(v: str, key: str = "", x_cron_key: str | None = Header(default=None)):
+    if not config.CRON_SECRET or not hmac.compare_digest(x_cron_key or key, config.CRON_SECRET):
         raise HTTPException(403)
     if v not in ANNOUNCEMENTS:
         raise HTTPException(404, "Нет такой версии")

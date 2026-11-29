@@ -1,5 +1,6 @@
 import io
 import logging
+import re
 import uuid
 from collections import OrderedDict
 
@@ -10,6 +11,7 @@ from aiogram.types import (BufferedInputFile, CallbackQuery, InlineKeyboardButto
 from sqlalchemy import select
 
 from . import config
+from . import ratelimit
 from .db import Couple, Mood, Session, User
 
 log = logging.getLogger("bot")
@@ -39,7 +41,9 @@ async def on_start(message: Message, command: CommandObject):
         text = f"Привет, {name}! Это ваше общее место — {config.APP_TITLE}"
 
         arg = (command.args or "").strip()
-        if arg.startswith("join_") and not user.couple_id:
+        if arg.startswith("join_") and not user.couple_id and ratelimit.blocked(uid):
+            text += "\n\nСлишком много попыток. Попробуй через час"
+        elif arg.startswith("join_") and not user.couple_id:
             code = arg.removeprefix("join_").upper()
             couple = (await s.execute(select(Couple).where(Couple.code == code))).scalar_one_or_none()
             members = []
@@ -51,6 +55,7 @@ async def on_start(message: Message, command: CommandObject):
                 for m in members:
                     await notify(m.id, f"{name} присоединился(лась) к вашей паре!")
             else:
+                ratelimit.fail(uid)
                 text += "\n\nКод приглашения не подошёл"
         await s.commit()
     await message.answer(text, reply_markup=open_app_kb())
@@ -152,11 +157,20 @@ async def store_photo(uploader_id: int, data: bytes, filename: str) -> str:
 
 
 _cache: OrderedDict[str, bytes] = OrderedDict()
+_cache_bytes = 0
+CACHE_MAX_BYTES = 40 * 1024 * 1024   # Render free даёт 512 МБ памяти — кэш фото держим небольшим
+_LOCAL = re.compile(r"^local:[0-9a-f]{32}\.jpg$")
+_TG_ID = re.compile(r"^[A-Za-z0-9_-]{20,200}$")
 
 
 async def load_photo(file_id: str) -> bytes:
+    global _cache_bytes
     if file_id.startswith("local:"):
+        if not _LOCAL.match(file_id):
+            raise ValueError("bad local id")
         return (UPLOADS / file_id.removeprefix("local:")).read_bytes()
+    if not _TG_ID.match(file_id):
+        raise ValueError("bad file id")
     if file_id in _cache:
         _cache.move_to_end(file_id)
         return _cache[file_id]
@@ -165,6 +179,7 @@ async def load_photo(file_id: str) -> bytes:
     await bot.download_file(f.file_path, buf)
     data = buf.getvalue()
     _cache[file_id] = data
-    if len(_cache) > 60:
-        _cache.popitem(last=False)
+    _cache_bytes += len(data)
+    while _cache and (_cache_bytes > CACHE_MAX_BYTES or len(_cache) > 60):
+        _cache_bytes -= len(_cache.popitem(last=False)[1])
     return data

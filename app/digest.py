@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 
 from .db import AsyncSession, Deposit, Goal, Moment, Mood, Note, PetUnlock, User
 from .house import describe
-from .pet import apply_decay, get_pet, level_for, stage_for, utcnow
+from .pet import apply_decay, get_pet, level_for, local_midnight_utc, stage_for, utcnow
 
 
 def _days(n: int) -> str:
@@ -15,7 +15,7 @@ def _days(n: int) -> str:
 
 async def weekly_text(s: AsyncSession, couple_id: int, members: list[User], d: date) -> str:
     start = d - timedelta(days=6)
-    start_dt = datetime.combine(start, time.min) - timedelta(hours=5)  # начало недели по Алматы в UTC
+    start_dt = local_midnight_utc(start)  # начало недели по местному времени, в UTC
     lines = ["Итоги недели"]
 
     moods = (await s.execute(select(Mood).where(Mood.couple_id == couple_id, Mood.day >= start,

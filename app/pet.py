@@ -5,6 +5,7 @@
 Плюс прямые действия: покормить и погладить (с перезарядкой у каждого своей).
 Питомец никогда не умирает — только грустит, если про него забыли.
 """
+import logging
 import math
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -54,6 +55,11 @@ WALK_REWARD = (5, 25, 15)         # сытость, радость, опыт
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def local_midnight_utc(d) -> datetime:
+    """Начало дня d по местному времени (config.TIMEZONE) в UTC без tzinfo — как хранятся даты в базе."""
+    return datetime.combine(d, datetime.min.time(), tzinfo=TZ).astimezone(timezone.utc).replace(tzinfo=None)
 
 
 def level_for(xp: int) -> int:
@@ -153,9 +159,13 @@ async def award(s: AsyncSession, couple_id: int | None, reason: str) -> None:
     """Вызывается из других вкладок. Без питомца — ничего не делает."""
     if not couple_id or reason not in REWARDS:
         return
-    pet = await get_pet(s, couple_id)
-    if pet:
-        await _gain(s, pet, *REWARDS[reason])
+    try:
+        pet = await get_pet(s, couple_id)
+        if pet:
+            await _gain(s, pet, *REWARDS[reason])
+    except Exception:  # награда питомцу не должна ронять сохранение момента, настроения и т. п.
+        await s.rollback()
+        logging.getLogger("pet").exception("award %s не удалось", reason)
 
 
 async def hungry_line(s: AsyncSession, couple_id: int) -> str:
@@ -246,6 +256,8 @@ class PetIn(BaseModel):
 async def pet_create(body: PetIn, user: User = Depends(paired_user), s: AsyncSession = Depends(get_session)):
     if body.kind not in KINDS:
         raise HTTPException(400, "Неизвестный питомец")
+    if not body.name.strip():
+        raise HTTPException(422, "Дай питомцу имя")
     if await get_pet(s, user.couple_id):
         raise HTTPException(409, "Питомец уже есть")
     pet = Pet(couple_id=user.couple_id, kind=body.kind, name=body.name.strip(), food=80, joy=80, xp=0,
@@ -269,6 +281,8 @@ async def pet_rename(body: RenameIn, user: User = Depends(paired_user), s: Async
     pet = await get_pet(s, user.couple_id)
     if not pet:
         raise HTTPException(404)
+    if not body.name.strip():
+        raise HTTPException(422, "Имя не может быть пустым")
     pet.name = body.name.strip()
     await s.commit()
     return await load(s, user)

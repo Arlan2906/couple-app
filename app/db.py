@@ -211,9 +211,19 @@ def _add_missing_columns(conn) -> None:
 
 
 async def init_db() -> None:
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-        await conn.run_sync(_add_missing_columns)
+    """Neon на бесплатном тарифе просыпается несколько секунд — пробуем подключиться несколько раз."""
+    import asyncio
+    for attempt in range(1, 6):
+        try:
+            async with engine.begin() as conn:
+                await conn.run_sync(Base.metadata.create_all)
+                await conn.run_sync(_add_missing_columns)
+            return
+        except Exception as e:
+            if attempt == 5:
+                raise
+            log.warning("База пока недоступна (%s), попытка %s/5", e, attempt)
+            await asyncio.sleep(3 * attempt)
 
 
 async def get_session():

@@ -12,7 +12,7 @@ from sqlalchemy import select
 from .auth import paired_user
 from .bot import notify
 from .db import AsyncSession, Moment, Mood, Note, Pet, PetAction, PetLevel, User, get_session
-from .pet import TZ, _gain, get_pet, level_for, load, members, stage_for, utcnow
+from .pet import TZ, _gain, get_pet, level_for, load, local_midnight_utc, members, stage_for, utcnow
 
 router = APIRouter(prefix="/api/kulik")
 
@@ -241,7 +241,7 @@ async def diary(user: User = Depends(paired_user), s: AsyncSession = Depends(get
     names = {m.id: m.name for m in mem}
     today = datetime.now(TZ).date()
     start = today - timedelta(days=6)
-    utc0 = datetime.combine(start, datetime.min.time()) - timedelta(hours=5)
+    utc0 = local_midnight_utc(start)
     acts = (await s.execute(select(PetAction).where(PetAction.pet_id == pet.id, PetAction.at >= utc0))).scalars().all()
     moods = (await s.execute(select(Mood).where(Mood.couple_id == pet.couple_id, Mood.day >= start))).scalars().all()
     moments = (await s.execute(select(Moment).where(Moment.couple_id == pet.couple_id, Moment.happened_on >= start))).scalars().all()
