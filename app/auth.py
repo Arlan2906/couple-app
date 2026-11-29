@@ -8,6 +8,7 @@ import time
 from urllib.parse import parse_qsl
 
 from fastapi import Depends, Header, HTTPException
+from sqlalchemy.exc import IntegrityError
 
 from . import config
 from .db import AsyncSession, User, get_session
@@ -50,7 +51,11 @@ async def current_user(
     if user is None:
         user = User(id=uid, name=name)
         session.add(user)
-        await session.commit()
+        try:
+            await session.commit()
+        except IntegrityError:  # приложение шлёт несколько запросов сразу — другой уже создал пользователя
+            await session.rollback()
+            user = await session.get(User, uid)
     elif user.name != name:
         user.name = name
         await session.commit()

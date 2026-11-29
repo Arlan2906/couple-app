@@ -27,7 +27,7 @@ if DATABASE_URL.startswith(("postgres://", "postgresql://")):
 BOT_MODE = os.getenv("BOT_MODE", "webhook" if os.getenv("RENDER") else "polling")
 
 # Только для локальной разработки в обычном браузере: подставляет этого пользователя без Telegram.
-DEV_USER_ID = os.getenv("DEV_USER_ID")
+DEV_USER_ID = None if os.getenv("RENDER") else os.getenv("DEV_USER_ID")  # на Render вход без Telegram запрещён всегда
 DEV_USER_NAME = os.getenv("DEV_USER_NAME", "Dev")
 
 APP_TITLE = os.getenv("APP_TITLE", "Арлан & Настя")

@@ -401,9 +401,9 @@ async function renderMood() {
       <div class="row"><input id="note" maxlength="300" value="${esc(mine?.note || "")}" placeholder="Устал(а) после смены…"><button id="save">${mine ? "Обновить" : "Отметить"}</button></div>
     </div>
     <div class="today-pair">
-      <div class="card"><div class="muted">Ты</div><div class="em">${mine ? mine.emoji : "·"}</div><div class="muted">${esc(mine?.note || "")}</div>
+      <div class="card"><div class="muted">Ты</div><div class="em">${mine ? esc(mine.emoji) : "·"}</div><div class="muted">${esc(mine?.note || "")}</div>
         ${mine?.reaction ? `<div class="m-reply warm">${esc(p)} ${esc(data.replied[mine.reaction] || "")}</div>` : ""}</div>
-      <div class="card"><div class="muted">${esc(p)}</div><div class="em">${theirs ? theirs.emoji : "·"}</div><div class="muted">${theirs ? esc(theirs.note) : "ещё не отметил(а)"}</div>${replyBox}</div>
+      <div class="card"><div class="muted">${esc(p)}</div><div class="em">${theirs ? esc(theirs.emoji) : "·"}</div><div class="muted">${theirs ? esc(theirs.note) : "ещё не отметил(а)"}</div>${replyBox}</div>
     </div>
     <button class="cal-toggle" id="calToggle"><span class="ct-ico">${CAL_ICO}</span><span class="grow"><b>История настроения</b><small>Календарь: что было и когда</small></span><span class="ct-chev ${moodCal.open ? "open" : ""}">›</span></button>
     <div id="cal" class="card cal" ${moodCal.open ? "" : "hidden"}></div>`;
@@ -451,7 +451,7 @@ async function drawCal(moodData) {
   for (let d = 1; d <= daysIn; d++) {
     const iso = `${cur}-${pad(d)}`, e = data.days[iso];
     cells.push(`<button class="cd ${iso === today ? "today" : ""} ${e ? "has" : ""} ${iso > today ? "future" : ""}" data-day="${iso}" ${e ? "" : "disabled"}>
-      <span class="n">${d}</span><span class="es"><i>${e?.me?.emoji || ""}</i><i>${e?.partner?.emoji || ""}</i></span></button>`);
+      <span class="n">${d}</span><span class="es"><i>${esc(e?.me?.emoji || "")}</i><i>${esc(e?.partner?.emoji || "")}</i></span></button>`);
   }
   const marked = Object.keys(data.days).length;
   box.innerHTML = `
@@ -465,7 +465,7 @@ async function drawCal(moodData) {
     const e = data.days[b.dataset.day];
     const part = (who, x, other) => `
       <div class="day-mood">
-        <div class="dm-em">${x ? x.emoji : "·"}</div>
+        <div class="dm-em">${x ? esc(x.emoji) : "·"}</div>
         <div class="grow"><b>${esc(who)}</b><div class="muted">${x ? (x.note ? esc(x.note) : "без слов") : "не отметил(а)"}</div>
         ${x?.reaction ? `<div class="m-reply warm">${esc(other)} ${esc(moodData.replied[x.reaction] || "")}</div>` : ""}</div>
       </div>`;

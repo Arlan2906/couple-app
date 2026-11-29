@@ -67,6 +67,8 @@ class NoteIn(BaseModel):
 async def notes_create(body: NoteIn, user: User = Depends(paired_user), s: AsyncSession = Depends(get_session)):
     if body.kind not in KINDS:
         raise HTTPException(400, "Неизвестный тип")
+    if not body.text.strip():
+        raise HTTPException(422, "Записка пустая")
     p = await partner(s, user)
     n = Note(couple_id=user.couple_id, author_id=user.id, recipient_id=p.id, kind=body.kind,
              text=body.text.strip(), created_at=utcnow())

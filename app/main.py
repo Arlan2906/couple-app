@@ -33,8 +33,8 @@ KEEPALIVE_HOURS = range(7, 24)    # ночью пусть спит: так бе�
 
 
 async def keepalive() -> None:
-    """Пингуем свой же внешний адрес: для Render это входящий запрос, и сервис не засыпает днём.
-    Утром его будит cron-job.org (08:58), дальше держится сам."""
+    """Пинг своего же адреса. Надёжно держит сервис только внешний пинг (cron-job.org на /health
+    каждые 10 минут): Render не всегда считает запросы «от себя к себе» входящими."""
     import aiohttp
     from datetime import datetime
     from zoneinfo import ZoneInfo
@@ -81,7 +81,16 @@ async def lifespan(app: FastAPI):
         await bot.session.close()
 
 
-app = FastAPI(title=config.APP_TITLE, lifespan=lifespan)
+app = FastAPI(title=config.APP_TITLE, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    resp = await call_next(request)
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("Referrer-Policy", "no-referrer")
+    return resp
+
 app.include_router(router)
 app.include_router(reminders_router)
 app.include_router(pet_router)

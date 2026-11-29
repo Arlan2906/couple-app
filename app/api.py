@@ -4,10 +4,10 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, func, select
 
-from . import config
+from . import config, ratelimit
 from .bot import MOOD_REPLIES, apply_mood_reply, bot, load_photo, mood_reply_rows, notify, store_photo
 from .db import (AsyncSession, BucketItem, Couple, Deposit, Goal, Moment, Mood, User, Wish,
                  get_session)
@@ -49,13 +49,38 @@ async def read_photo(photo: UploadFile | None) -> bytes | None:
 
 
 _bot_username: str | None = None
+BIG = 1_000_000_000   # потолок для сумм: в базе обычный int (до ~2,1 млрд)
+
+
+def no_markup(v: str) -> str:
+    """Эмодзи и подписи не должны содержать разметку: их потом вставляют в страницу."""
+    if any(c in v for c in '<>&"\'`'):
+        raise ValueError("недопустимые символы")
+    return v
+
+
+def need_text(v: str, what: str = "Текст") -> str:
+    v = v.strip()
+    if not v:
+        raise HTTPException(422, f"{what} не может быть пустым")
+    return v
 
 
 async def bot_username() -> str | None:
     global _bot_username
     if _bot_username is None and bot:
-        _bot_username = (await bot.me()).username
+        try:
+            _bot_username = (await bot.me()).username
+        except Exception:  # Telegram моргнул — приложение должно открыться и без ссылки-приглашения
+            return None
     return _bot_username
+
+
+async def save_photo(user_id: int, data: bytes, filename: str) -> str:
+    try:
+        return await store_photo(user_id, data, filename)
+    except Exception:
+        raise HTTPException(502, "Не получилось сохранить фото. Попробуй ещё раз")
 
 
 # ---------- профиль и пара ----------
@@ -105,8 +130,11 @@ class JoinIn(BaseModel):
 async def pair_join(body: JoinIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
     if user.couple_id:
         raise HTTPException(409, "Ты уже в паре")
+    if ratelimit.blocked(user.id):
+        raise HTTPException(429, "Слишком много попыток. Попробуй через час")
     couple = (await s.execute(select(Couple).where(Couple.code == body.code.strip().upper()))).scalar_one_or_none()
     if not couple:
+        ratelimit.fail(user.id)
         raise HTTPException(404, "Код не найден")
     count = (await s.execute(select(func.count()).select_from(User).where(User.couple_id == couple.id))).scalar()
     if count >= 2:
@@ -186,9 +214,10 @@ async def moments_create(
     s: AsyncSession = Depends(get_session),
 ):
     sc = clean_scene(scene)
+    title = need_text(title, "Название")
     data = await read_photo(photo)
-    file_id = await store_photo(user.id, data, photo.filename) if data else None
-    m = Moment(couple_id=user.couple_id, author_id=user.id, title=title.strip(), text=text.strip(),
+    file_id = await save_photo(user.id, data, photo.filename) if data else None
+    m = Moment(couple_id=user.couple_id, author_id=user.id, title=title, text=text.strip(),
                happened_on=happened_on, photo_file_id=file_id, scene=sc)
     s.add(m)
     await s.commit()
@@ -234,7 +263,7 @@ async def moments_delete(mid: int, user: User = Depends(paired_user), s: AsyncSe
 class WishIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     link: str = Field("", max_length=500)
-    price: int | None = Field(None, ge=0)
+    price: int | None = Field(None, ge=0, le=BIG)
 
 
 @router.get("/wishes")
@@ -253,7 +282,7 @@ async def wishes_list(user: User = Depends(paired_user), s: AsyncSession = Depen
 
 @router.post("/wishes")
 async def wishes_create(body: WishIn, user: User = Depends(paired_user), s: AsyncSession = Depends(get_session)):
-    w = Wish(couple_id=user.couple_id, owner_id=user.id, title=body.title.strip(),
+    w = Wish(couple_id=user.couple_id, owner_id=user.id, title=need_text(body.title, "Название"),
              link=body.link.strip(), price=body.price)
     s.add(w)
     await s.commit()
@@ -306,6 +335,8 @@ async def wishes_delete(wid: int, user: User = Depends(paired_user), s: AsyncSes
 class MoodIn(BaseModel):
     emoji: str = Field(min_length=1, max_length=16)
     note: str = Field("", max_length=300)
+
+    _emoji_ok = field_validator("emoji")(no_markup)
 
 
 def mood_out(m: Mood | None) -> dict | None:
@@ -389,12 +420,14 @@ async def moods_react(mood_id: int, body: ReplyIn, user: User = Depends(paired_u
 
 class GoalIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
-    target: int = Field(gt=0)
+    target: int = Field(gt=0, le=BIG)
     emoji: str = Field("", max_length=16)
+
+    _emoji_ok = field_validator("emoji")(no_markup)
 
 
 class DepositIn(BaseModel):
-    amount: int
+    amount: int = Field(ge=-BIG, le=BIG)
 
 
 async def goal_out(s: AsyncSession, g: Goal, names: dict) -> dict:
@@ -421,7 +454,7 @@ async def goals_list(user: User = Depends(paired_user), s: AsyncSession = Depend
 
 @router.post("/goals")
 async def goals_create(body: GoalIn, user: User = Depends(paired_user), s: AsyncSession = Depends(get_session)):
-    g = Goal(couple_id=user.couple_id, title=body.title.strip(), target=body.target, emoji=body.emoji or "")
+    g = Goal(couple_id=user.couple_id, title=need_text(body.title, "Название"), target=body.target, emoji=body.emoji or "")
     s.add(g)
     await s.commit()
     await award(s, user.couple_id, "goal")
@@ -487,7 +520,7 @@ async def bucket_list(user: User = Depends(paired_user), s: AsyncSession = Depen
 
 @router.post("/bucket")
 async def bucket_create(body: BucketIn, user: User = Depends(paired_user), s: AsyncSession = Depends(get_session)):
-    b = BucketItem(couple_id=user.couple_id, author_id=user.id, title=body.title.strip())
+    b = BucketItem(couple_id=user.couple_id, author_id=user.id, title=need_text(body.title, "Название"))
     s.add(b)
     await s.commit()
     await award(s, user.couple_id, "bucket_add")
@@ -510,7 +543,7 @@ async def bucket_toggle(
     if b.done:
         data = await read_photo(photo)
         if data:
-            b.photo_file_id = await store_photo(user.id, data, photo.filename)
+            b.photo_file_id = await save_photo(user.id, data, photo.filename)
     await s.commit()
     if b.done:
         await award(s, user.couple_id, "bucket_done")
