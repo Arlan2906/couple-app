@@ -6,6 +6,7 @@
    Использование:
      const { createDog3D } = await import("/static/dog3d.js");
      const dog = createDog3D(el, { color: "red", mood: "happy", onTap: () => … });
+     // сетка грузится из dog3d/kulik.bin; можно передать готовый ArrayBuffer: { data }
      await dog.ready;
      dog.play("spin"); dog.setMood("sleep"); dog.setColor("blacktan"); dog.dispose();
 */
@@ -568,7 +569,7 @@ export function createDog3D(container, opts = {}) {
   io.observe(container);
   document.addEventListener("visibilitychange", kick);
 
-  const ready = loadMesh(o.src).then((data) => {
+  const ready = (o.data ? Promise.resolve(o.data).then(parseMesh) : loadMesh(o.src)).then((data) => {
     if (!alive) return;
     dog = buildDog(data, o.fur);
     paint(dog, PALETTES[palette]);
