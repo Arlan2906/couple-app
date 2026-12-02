@@ -15,7 +15,7 @@ import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
 
 // окрасы: основной, чепрак (темнее по спине), подпалины, уши
 export const PALETTES = {
-  red: { base: "#93401A", saddle: "#3C1609", tan: "#B8632C", tanK: 0.5, ear: "#5A220D", lid: "#5E2410" },
+  red: { base: "#96481B", saddle: "#3E1A0A", tan: "#C47C40", tanK: 0.5, ear: "#5A220D", lid: "#5E2410" },
   blacktan: { base: "#2B201D", saddle: "#141010", tan: "#B5672D", tanK: 1, ear: "#1E1715", lid: "#1E1715" },
   choco: { base: "#5B3321", saddle: "#341A10", tan: "#B57747", tanK: 1, ear: "#3E2215", lid: "#3E2215" },
 };
@@ -82,10 +82,10 @@ const NOISE = `
 function furMaterial(h, opts = {}) {
   const m = new THREE.MeshPhysicalMaterial({
     vertexColors: !opts.color, color: opts.color || "#ffffff",
-    roughness: 0.5, sheen: 0.35, sheenRoughness: 0.5, sheenColor: new THREE.Color("#d89a70"),
+    roughness: 0.55, sheen: 0.4, sheenRoughness: 0.35, sheenColor: new THREE.Color("#d09a68"),
     envMapIntensity: 0.4, specularIntensity: 0.45,
   });
-  m.userData.u = { uH: { value: h }, uLen: { value: opts.len ?? 0.0022 }, uDens: { value: opts.dens ?? 1300 }, uEar: { value: opts.ear ? 1 : 0 } };
+  m.userData.u = { uH: { value: h }, uLen: { value: opts.len ?? 0.0022 }, uDens: { value: opts.dens ?? 850 }, uEar: { value: opts.ear ? 1 : 0 } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, m.userData.u);
     sh.vertexShader = sh.vertexShader
@@ -104,9 +104,17 @@ function furMaterial(h, opts = {}) {
         float strand = fn(fs) * 0.62 + fn(fs * 2.7 + 11.0) * 0.38;
         if (uH > 0.0 && strand < 0.38 + uH * 0.5) discard;`)
       .replace("#include <color_fragment>", `#include <color_fragment>
-        diffuseColor.rgb *= (0.84 + 0.3 * strand) * (uH > 0.0 ? 0.9 + 0.2 * uH : 1.0);`)
+        float mott = fn(vFP * 38.0) * 0.6 + fn(vFP * 95.0 + 3.0) * 0.4;   // крупные переливы окраса
+        diffuseColor.rgb *= (0.92 + 0.14 * strand) * (0.9 + 0.2 * mott) * (uH > 0.0 ? 0.9 + 0.2 * uH : 1.0);`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-        { vec3 bt = cross(normal, normalize(vCombV)); normal = normalize(normal + bt * (strand - 0.5) * 0.55); }`);
+        { vec3 bt = cross(normal, normalize(vCombV)); normal = normalize(normal + bt * (strand - 0.5) * 0.22); }`)
+      .replace("#include <opaque_fragment>", `
+        { // пушок по контуру: короткая шерсть светится на просвет
+          float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+          float rimF = pow(1.0 - ndv, 2.6);
+          outgoingLight += diffuseColor.rgb * vec3(1.15, 0.95, 0.8) * rimF * 0.55;
+          outgoingLight *= 0.94 + 0.06 * ndv; }
+        #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => "kulik-fur";
   return m;
@@ -281,7 +289,7 @@ export function createDog3D(container, opts = {}) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = env;
-  const camera = o.camera || new THREE.PerspectiveCamera(26, 1, 0.05, 20);
+  const camera = o.camera || new THREE.PerspectiveCamera(17, 1, 0.05, 20);
 
   scene.add(new THREE.HemisphereLight("#fff3e3", "#6b4330", 0.55));
   const key = new THREE.DirectionalLight("#fff0dc", 2.3);
@@ -314,38 +322,59 @@ export function createDog3D(container, opts = {}) {
     t: 0, yaw: o.yaw, yawV: 0, lastDrag: -9, lie: mood === "sleep" ? 1 : 0,
     headYaw: 0, headPitch: 0, headTilt: 0, tgtYaw: 0, tgtPitch: 0, tgtTilt: 0, nextIdle: 2,
     blink: 0, nextBlink: 1.5, eye: 1, jaw: 0, tongue: 0, pointer: null, pointerAt: -9, zTimer: 0,
-    action: null, queue: [], wag: 0, boost: 0, prevY: 0, prevP: 0,
+    action: null, queue: [], wag: 0, boost: 0, prevY: 0, prevP: 0, sniff: 0, nextTwitch: 4,
   };
+  // пружина второго порядка: частота f (Гц), демпфирование z (<1 — с лёгким перелётом)
+  const springs = {};
+  function spring(key, target, f, z, dt) {
+    const sp = springs[key] || (springs[key] = { x: target, v: 0 });
+    const w = 2 * Math.PI * f, n = dt > 0.02 ? 3 : 1, h = dt / n;
+    for (let i = 0; i < n; i++) { sp.v += (w * w * (target - sp.x) - 2 * z * w * sp.v) * h; sp.x += sp.v * h; }
+    return sp.x;
+  }
   const headWorld = () => dog.bones.head.localToWorld(new THREE.Vector3(0.03, 0.07, 0));
 
   /* трюки: каждый задаёт части позы по прогрессу k = 0…1 */
   let pose = {};
+  // «горб» от 0 до 1 до 0 на отрезке [a, b]
+  const bump = (k, a, b) => (k <= a || k >= b ? 0 : Math.sin(((k - a) / (b - a)) * Math.PI));
   const ACTIONS = {
-    hop: { dur: 0.8, run(k) {
-      const air = sstep(k, 0.16, 0.26) * (1 - sstep(k, 0.72, 0.82));
-      const h = Math.sin(clamp((k - 0.2) / 0.58, 0, 1) * Math.PI);
-      const crouch = k < 0.2 ? Math.sin(k / 0.2 * Math.PI) : k > 0.78 ? Math.sin((k - 0.78) / 0.22 * Math.PI) : 0;
-      pose.y = 0.09 * h - 0.012 * crouch;
-      pose.front = 0.5 * air; pose.hind = -0.45 * air; pose.pitch = 0.12 * Math.sin(k * Math.PI * 2) * air;
+    // прыжок по фазам: присел → толчок → в воздухе поджал лапы → мягко приземлился
+    hop: { dur: 1.05, run(k) {
+      const crouch = bump(k, 0, 0.27), air = bump(k, 0.25, 0.68), land = bump(k, 0.64, 0.9);
+      pose.y = 0.085 * air - 0.02 * crouch - 0.017 * land;
+      pose.pitch = -0.06 * crouch + 0.15 * bump(k, 0.2, 0.47) - 0.11 * bump(k, 0.45, 0.7) + 0.03 * land;
+      pose.front = 0.6 * air - 0.12 * crouch; pose.hind = -0.55 * air;
+      pose.bend = crouch * 0.9 + land * 0.7;                // сгибаем колени и скакательные суставы
+      pose.headDip = -0.2 * crouch + 0.1 * bump(k, 0.28, 0.55) - 0.22 * land;
       st.boost = 1;
     } },
-    spin: { dur: 1.4, run(k) {
+    // кружится: голова ведёт, тело наклоняется в поворот, лапы семенят
+    spin: { dur: 1.6, run(k) {
       const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
-      pose.spin = e * Math.PI * 2; pose.y = 0.012 * Math.abs(Math.sin(k * Math.PI * 6));
-      pose.trot = 1; st.boost = 1;
+      pose.spin = e * Math.PI * 2;
+      pose.y = 0.01 * Math.abs(Math.sin(k * Math.PI * 7));
+      pose.roll = 0.1 * Math.sin(k * Math.PI);
+      pose.lead = 0.55 * Math.sin(k * Math.PI);
+      pose.trot = Math.sin(k * Math.PI) ** 0.5; st.boost = 1;
     } },
-    bark: { dur: 0.9, run(k) {
-      const b = Math.max(0, Math.sin(k * Math.PI * 3)) ** 2 * (k < 0.68 ? 1 : 0);
-      st.jaw = Math.max(st.jaw, 0.45 * b); pose.bark = b; st.boost = 0.6;
+    bark: { dur: 1.0, run(k) {
+      const b = Math.max(0, Math.sin(k * Math.PI * 3)) ** 2 * (k < 0.7 ? 1 : 0);
+      st.jaw = Math.max(st.jaw, 0.45 * b); pose.bark = b; pose.y = -0.004 * b; pose.headDip = 0.06 * b; st.boost = 0.6;
     } },
-    paw: { dur: 1.7, run(k) {
-      const up = sstep(k, 0, 0.2) * (1 - sstep(k, 0.82, 1));
-      pose.paw = up; st.tgtTilt = 0.3 * up;
+    // лапу: сначала переносит вес на другую сторону, потом поднимает лапу
+    paw: { dur: 2.0, run(k) {
+      const shift = sstep(k, 0, 0.18) * (1 - sstep(k, 0.85, 1));
+      const up = sstep(k, 0.12, 0.32) * (1 - sstep(k, 0.78, 0.94));
+      pose.roll = -0.06 * shift; pose.paw = up; pose.headDip = 0.06 * up;
+      st.tgtTilt = 0.32 * up;
     } },
-    wiggle: { dur: 1.1, run(k) { pose.wiggle = Math.sin(k * Math.PI); st.boost = 1; } },
-    shake: { dur: 1.0, run(k) {
-      pose.shake = Math.sin(k * Math.PI) ** 0.7;
-      if (dog) for (const e of dog.ears) e.userData.vx += Math.sin(st.t * 40) * pose.shake * 1.6;
+    // радостно виляет всей задней частью
+    wiggle: { dur: 1.3, run(k) { pose.wiggle = bump(k, 0, 1) ** 0.6; st.boost = 1; } },
+    // отряхивается: волна от головы к хвосту
+    shake: { dur: 1.1, run(k) {
+      pose.shake = bump(k, 0, 1) ** 0.6;
+      if (dog) for (const e of dog.ears) e.userData.vx += Math.sin(st.t * 38) * pose.shake * 1.8;
     } },
   };
   function play(name) {
@@ -429,7 +458,7 @@ export function createDog3D(container, opts = {}) {
     st.lie = damp(st.lie, mood === "sleep" ? 1 : 0, 1.8, dt);
     const lie = st.lie, awake = 1 - lie;
 
-    pose = { y: 0, front: 0, hind: 0, pitch: 0, spin: 0, trot: 0, bark: 0, paw: 0, wiggle: 0, shake: 0 };
+    pose = { y: 0, front: 0, hind: 0, pitch: 0, spin: 0, trot: 0, bark: 0, paw: 0, wiggle: 0, shake: 0, roll: 0, lead: 0, bend: 0, headDip: 0 };
     st.boost = damp(st.boost, 0, 2, dt);
     if (st.action) {
       const a = ACTIONS[st.action.name];
@@ -438,36 +467,51 @@ export function createDog3D(container, opts = {}) {
       if (st.action.t >= a.dur) st.action = st.queue.length ? { name: st.queue.shift(), t: 0 } : null;
     }
 
-    // корпус: прыжки, кружение, дыхание, лечь
+    // корпус: дыхание, перенос веса с лапы на лапу, наклоны
     const br = Math.sin(T * M.breath * Math.PI * 0.5);
-    B.root.position.y = pose.y - 0.052 * lie;
+    const sway = (Math.sin(T * 0.73) * 0.6 + Math.sin(T * 0.29 + 1) * 0.4) * awake * (o.still ? 0 : 1);
+    const spinV = (pose.spin - (st.prevSpin ?? 0)) / Math.max(dt, 1e-3); st.prevSpin = pose.spin;
+    B.root.position.y = spring("y", pose.y - 0.052 * lie, 6, 0.75, dt);
     dog.model.rotation.y = pose.spin;
-    B.root.rotation.set(0, 0, pose.pitch);
-    B.spine.rotation.set(0.05 * pose.shake * Math.sin(T * 40), 0.12 * pose.wiggle * Math.sin(T * 17), 0);
+    const pitch = spring("pitch", pose.pitch, 4, 0.6, dt), roll = spring("roll", pose.roll + 0.016 * sway, 2.2, 0.6, dt);
+    B.root.rotation.set(roll, 0, pitch);
+    // тело изгибается дугой вслед за головой
+    const wig = pose.wiggle * Math.sin(T * 16);
+    B.spine.rotation.set(0.06 * pose.shake * Math.sin(T * 38 - 1.2), st.headYaw * 0.05 + 0.08 * wig, 0.012 * br);
+    B.chest.rotation.set(0.07 * pose.shake * Math.sin(T * 38 - 0.6), st.headYaw * 0.1, -0.01 * br);
     B.chest.scale.set(1, 1 + 0.018 * br, 1 + 0.024 * br);
-    B.hips.rotation.set(0, -0.1 * pose.wiggle * Math.sin(T * 17), 0);
+    B.hips.rotation.set(0.05 * pose.shake * Math.sin(T * 38 - 1.8), -st.headYaw * 0.04 - 0.16 * wig, 0);
+    B.pelvis.rotation.set(0.04 * pose.shake * Math.sin(T * 38 - 2.4), -0.1 * wig, 0);
 
     // лапы
-    const trot = (ph) => pose.trot * 0.35 * Math.sin(T * 20 + ph);
+    const trot = (ph) => pose.trot * 0.4 * Math.sin(T * 19 + ph);
+    const lift = (ph) => pose.trot * 0.3 * Math.max(0, Math.sin(T * 19 + ph));
     for (const s of ["l", "r"]) {
       const ph = s === "l" ? 0 : Math.PI;
       const pawUp = s === "l" ? pose.paw : 0;
-      B[`shoulder_${s}`].rotation.set(0, 0, 1.25 * lie + pose.front + trot(ph) + pawUp * (1.5 + 0.1 * Math.sin(T * 9)));
-      B[`elbow_${s}`].rotation.set(0, 0, -0.15 * lie - pawUp * 0.6);
-      B[`wrist_${s}`].rotation.set(0, 0, 0.2 * lie + pawUp * 0.5);
-      B[`hip_${s}`].rotation.set(0, 0, 0.95 * lie + pose.hind + trot(ph + Math.PI));
-      B[`stifle_${s}`].rotation.set(0, 0, -1.35 * lie);
-      B[`hock_${s}`].rotation.set(0, 0, 1.0 * lie);
+      const bend = pose.bend;
+      B[`shoulder_${s}`].rotation.set(0, 0, 1.25 * lie + pose.front + trot(ph) + pawUp * (1.5 + 0.1 * Math.sin(T * 8)) - 0.12 * bend);
+      B[`elbow_${s}`].rotation.set(0, 0, -0.15 * lie - pawUp * 0.6 - lift(ph) * 1.2 + 0.18 * bend);
+      B[`wrist_${s}`].rotation.set(0, 0, 0.2 * lie + pawUp * 0.5 + lift(ph) * 0.8 - 0.08 * bend);
+      B[`hip_${s}`].rotation.set(0, 0, 0.95 * lie + pose.hind + trot(ph + Math.PI) + 0.22 * bend);
+      B[`stifle_${s}`].rotation.set(0, 0, -1.35 * lie - 0.4 * bend - lift(ph + Math.PI) * 0.8);
+      B[`hock_${s}`].rotation.set(0, 0, 1.0 * lie + 0.32 * bend + lift(ph + Math.PI) * 0.5);
     }
 
-    // голова: смотрит на палец или на нас, иногда оглядывается
+    // голова: смотрит на палец или на нас, оглядывается, принюхивается
     if (mood !== "sleep" && T > st.nextIdle && !st.action && !o.still) {
       st.nextIdle = T + rand(2.5, 6);
       const r = Math.random();
-      if (r < 0.35) { st.tgtYaw = rand(-0.7, 0.7); st.tgtPitch = rand(-0.2, 0.2); st.tgtTilt = 0; }
-      else if (r < 0.6) { st.tgtYaw = 0; st.tgtPitch = 0.05; st.tgtTilt = rand(0.2, 0.35) * (Math.random() < 0.5 ? -1 : 1); }
-      else if (r < 0.7 && mood !== "sad") { st.tgtTilt = 0; play("shake"); }
+      st.sniff = 0;
+      if (r < 0.3) { st.tgtYaw = rand(-0.75, 0.75); st.tgtPitch = rand(-0.2, 0.15); st.tgtTilt = 0; }
+      else if (r < 0.5) { st.tgtYaw = 0; st.tgtPitch = 0.05; st.tgtTilt = rand(0.2, 0.35) * (Math.random() < 0.5 ? -1 : 1); }
+      else if (r < 0.65) { st.tgtYaw = rand(-0.3, 0.3); st.tgtPitch = -0.38; st.tgtTilt = 0; st.sniff = T + rand(1.5, 2.5); }
+      else if (r < 0.72 && mood !== "sad") { st.tgtTilt = 0; play("shake"); }
       else { st.tgtYaw = st.tgtPitch = st.tgtTilt = 0; }
+    }
+    if (T > st.nextTwitch) {   // ухо дёрнулось
+      st.nextTwitch = T + rand(3, 8);
+      if (dog.ears.length && !lie) dog.ears[Math.random() < 0.5 ? 0 : 1].userData.v += rand(1.5, 3);
     }
     let lookYaw = st.tgtYaw, lookPitch = st.tgtPitch;
     const watching = st.pointer && T - st.pointerAt < 2.5;
@@ -478,32 +522,42 @@ export function createDog3D(container, opts = {}) {
       B.neck2.worldToLocal(tmp);
       tmp.sub(B.head.position);
       lookYaw = Math.atan2(-tmp.z, tmp.x);
-      lookPitch = Math.atan2(tmp.y, Math.hypot(tmp.x, tmp.z)) * 0.6;
+      lookPitch = clamp(Math.atan2(tmp.y, Math.hypot(tmp.x, tmp.z)) * 0.35, -0.3, 0.2);
     }
-    st.headYaw = damp(st.headYaw, clamp(lookYaw, -1.1, 1.1) * awake, 4, dt);
-    st.headPitch = damp(st.headPitch, clamp(lookPitch, -0.45, 0.4) * awake + M.head, 4, dt);
-    st.headTilt = damp(st.headTilt, st.tgtTilt * awake + 0.15 * lie, 3.5, dt);
-    B.neck1.rotation.set(0, st.headYaw * 0.15, -0.55 * lie + st.headPitch * 0.25 + 0.15 * pose.bark);
-    B.neck2.rotation.set(-0.3 * pose.shake * Math.sin(T * 40 + 0.5), st.headYaw * 0.3, -0.35 * lie + st.headPitch * 0.3);
-    B.head.rotation.set(st.headTilt + 0.4 * pose.shake * Math.sin(T * 40 + 1), st.headYaw * 0.55, st.headPitch * 0.45 + 0.55 * lie, "YZX");
+    const sniffing = st.sniff && T < st.sniff;
+    const sniffJit = sniffing ? 0.025 * Math.sin(T * 31) * (0.5 + 0.5 * Math.sin(T * 5)) : 0;
+    // пружины: поворот головы с небольшим «перелётом» и затуханием
+    st.headYaw = spring("hy", clamp(lookYaw, -1.1, 1.1) * awake + pose.lead, 1.5, 0.62, dt);
+    st.headPitch = spring("hp", clamp(lookPitch, -0.45, 0.4) * awake + M.head + pose.headDip, 1.7, 0.62, dt) + sniffJit;
+    st.headTilt = spring("ht", st.tgtTilt * awake + 0.15 * lie, 1.3, 0.5, dt);
+    const neckLag = spring("nl", st.headPitch, 1.1, 0.8, dt);   // шея догоняет голову чуть позже
+    B.neck1.rotation.set(0, st.headYaw * 0.15, -0.55 * lie + neckLag * 0.3 + 0.12 * pose.bark + 0.01 * br);
+    B.neck2.rotation.set(-0.32 * pose.shake * Math.sin(T * 38), st.headYaw * 0.3, -0.35 * lie + neckLag * 0.3);
+    B.head.rotation.set(st.headTilt + 0.45 * pose.shake * Math.sin(T * 38 + 0.6), st.headYaw * 0.55, st.headPitch * 0.4 + 0.55 * lie, "YZX");
 
     // уши: пружина — отстают от головы и тела
     const vy = (B.root.position.y - st.prevY) / Math.max(dt, 1e-3); st.prevY = B.root.position.y;
     const vp = (st.headPitch - st.prevP) / Math.max(dt, 1e-3); st.prevP = st.headPitch;
+    const vyaw = (st.headYaw - (st.prevYaw ?? 0)) / Math.max(dt, 1e-3); st.prevYaw = st.headYaw;
     for (const e of dog.ears) {
       const u = e.userData;
-      const tgt = M.ear + clamp(-vy * 3.5, -0.4, 1) + clamp(-vp * 0.08, -0.3, 0.3) - 0.25 * lie;
-      u.v += ((tgt - u.a) * 110 - u.v * 10) * dt; u.a += u.v * dt;
-      u.vx += ((st.headYaw * -0.15 - u.ax) * 90 - u.vx * 7) * dt; u.ax += u.vx * dt;
-      e.rotation.set(-u.side * (0.1 + Math.max(-0.05, u.a) * 0.9) + u.ax * 0.3 * u.side, 0.42 * u.side, -0.1 + u.a * 0.3 + 0.02 * Math.sin(T * 1.6 + u.side), "YXZ");
+      const tgt = M.ear + clamp(-vy * 3.5, -0.4, 1) + clamp(-vp * 0.12, -0.35, 0.35) - 0.25 * lie;
+      u.v += ((tgt - u.a) * 95 - u.v * 7) * dt; u.a += u.v * dt;
+      u.vx += ((clamp(-vyaw * 0.12 - spinV * 0.05, -0.6, 0.6) - u.ax) * 80 - u.vx * 6) * dt; u.ax += u.vx * dt;
+      e.rotation.set(-u.side * (0.1 + Math.max(-0.05, u.a) * 0.9) + u.ax * 0.35 * u.side, 0.42 * u.side, -0.1 + u.a * 0.3 + u.ax * 0.15 + 0.02 * Math.sin(T * 1.6 + u.side), "YXZ");
     }
 
-    // хвост
+    // хвост — цепочка: основание задаёт ритм, остальные звенья догоняют с запаздыванием
     st.wag += dt * (M.wag + st.boost * 10);
-    const amp = M.wagAmp + st.boost * 0.25;
-    for (let i = 1; i <= 5; i++) {
-      const lift = i === 1 ? -M.tail * 1.1 + 0.25 * lie : -M.tail * 0.12 + 0.05;
-      B[`tail${i}`].rotation.set(0, amp * (0.55 + i * 0.12) * Math.sin(st.wag - i * 0.45) + (i === 1 ? 0.9 : 0.3) * lie, lift);
+    const amp = M.wagAmp + st.boost * 0.25 + 0.12 * pose.wiggle;
+    let prev = amp * 0.9 * Math.sin(st.wag) + clamp(-spinV * 0.06, -0.6, 0.6) + 0.9 * lie;
+    const lift1 = spring("tl", -M.tail * 1.1 + 0.25 * lie + 0.25 * pose.y * 4, 2.5, 0.7, dt);
+    B.tail1.rotation.set(0, prev, lift1);
+    for (let i = 2; i <= 5; i++) {
+      const a = spring("tw" + i, prev + 0.3 * lie, 4.2 - i * 0.35, 0.38, dt);
+      const droop = spring("td" + i, -M.tail * 0.12 + 0.05 + clamp(vy * 0.05, -0.15, 0.15), 3, 0.5, dt);
+      B[`tail${i}`].rotation.set(0, a - prev, droop);
+      prev = a;
     }
 
     // глаза: моргание, взгляд
