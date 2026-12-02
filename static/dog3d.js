@@ -15,7 +15,7 @@ import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
 
 // окрасы: основной, чепрак (темнее по спине), подпалины, уши
 export const PALETTES = {
-  red: { base: "#96481B", saddle: "#3E1A0A", tan: "#C47C40", tanK: 0.5, ear: "#5A220D", lid: "#5E2410" },
+  red: { noBrows: true, base: "#96481B", saddle: "#3E1A0A", tan: "#C47C40", tanK: 0.5, ear: "#5A220D", lid: "#5E2410" },
   blacktan: { base: "#2B201D", saddle: "#141010", tan: "#B5672D", tanK: 1, ear: "#1E1715", lid: "#1E1715" },
   choco: { base: "#5B3321", saddle: "#341A10", tan: "#B57747", tanK: 1, ear: "#3E2215", lid: "#3E2215" },
 };
@@ -85,7 +85,7 @@ function furMaterial(h, opts = {}) {
     roughness: 0.55, sheen: 0.4, sheenRoughness: 0.35, sheenColor: new THREE.Color("#d09a68"),
     envMapIntensity: 0.4, specularIntensity: 0.45,
   });
-  m.userData.u = { uH: { value: h }, uLen: { value: opts.len ?? 0.0022 }, uDens: { value: opts.dens ?? 850 }, uEar: { value: opts.ear ? 1 : 0 } };
+  m.userData.u = { uH: { value: h }, uLen: { value: opts.len ?? 0.0022 }, uDens: { value: opts.dens ?? 1150 }, uEar: { value: opts.ear ? 1 : 0 } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, m.userData.u);
     sh.vertexShader = sh.vertexShader
@@ -107,13 +107,12 @@ function furMaterial(h, opts = {}) {
         float mott = fn(vFP * 38.0) * 0.6 + fn(vFP * 95.0 + 3.0) * 0.4;   // крупные переливы окраса
         diffuseColor.rgb *= (0.92 + 0.14 * strand) * (0.9 + 0.2 * mott) * (uH > 0.0 ? 0.9 + 0.2 * uH : 1.0);`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-        { vec3 bt = cross(normal, normalize(vCombV)); normal = normalize(normal + bt * (strand - 0.5) * 0.22); }`)
+        { vec3 bt = cross(normal, normalize(vCombV)); normal = normalize(normal + bt * (strand - 0.5) * 0.32); }`)
       .replace("#include <opaque_fragment>", `
         { // пушок по контуру: короткая шерсть светится на просвет
           float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
           float rimF = pow(1.0 - ndv, 2.6);
-          outgoingLight += diffuseColor.rgb * vec3(1.15, 0.95, 0.8) * rimF * 0.55;
-          outgoingLight *= 0.94 + 0.06 * ndv; }
+          outgoingLight += diffuseColor.rgb * vec3(1.1, 0.95, 0.8) * rimF * 0.2; }
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => "kulik-fur";
@@ -134,8 +133,8 @@ const irisTex = () => canvasTex(256, 256, (g, w, h) => {
   for (let x = 0; x < w; x++) {
     const a = (x / w) * Math.PI * 2, n = 0.5 + 0.35 * Math.sin(a * 31) * Math.sin(a * 9 + 1) + (Math.random() - 0.5) * 0.5;
     const grd = g.createLinearGradient(0, pupil, 0, iris);
-    grd.addColorStop(0, `rgb(${38 + 22 * n},${18 + 10 * n},${8 + 4 * n})`);
-    grd.addColorStop(0.5, `rgb(${74 + 40 * n},${38 + 18 * n},${14 + 6 * n})`);
+    grd.addColorStop(0, `rgb(${60 + 26 * n},${30 + 12 * n},${10 + 4 * n})`);
+    grd.addColorStop(0.5, `rgb(${120 + 45 * n},${64 + 22 * n},${22 + 8 * n})`);
     grd.addColorStop(1, `rgb(${30 + 8 * n},${15 + 4 * n},7)`);
     g.fillStyle = grd; g.fillRect(x, pupil, 1, iris - pupil);
   }
@@ -168,7 +167,7 @@ function earGeometry(side) {
     const t = (1 - y) / 2;                                   // 0 — у основания, 1 — кончик
     // контур: узко у основания, широкая округлая «лопасть» книзу
     const width = 0.041 * (0.42 + 0.58 * Math.sin(Math.min(1, t * 1.3) * Math.PI * 0.5)) * Math.sqrt(Math.max(0.0, 1 - Math.max(0, (t - 0.72) / 0.28) ** 2.2));
-    const X = x * width - 0.036 * t;                         // висит назад, вдоль шеи
+    const X = x * width - 0.016 * t + 0.008;                 // висит за глазом, чуть назад
     const Y = -t * 0.132 + 0.006 * x * x * t;
     const thick = 0.0018 + 0.0045 * (1 - t) ** 2;
     let Z = z * thick;
@@ -210,7 +209,7 @@ function buildDog({ meta, geo, zone }, furLayers) {
 
   // глаза: глазное яблоко с радужкой, блестящая роговица, веки
   const iris = irisTex();
-  const eyeMat = new THREE.MeshPhysicalMaterial({ map: iris, roughness: 0.5, clearcoat: 0.7, clearcoatRoughness: 0.04, envMapIntensity: 0.12 });
+  const eyeMat = new THREE.MeshPhysicalMaterial({ map: iris, roughness: 0.6, clearcoat: 0.45, clearcoatRoughness: 0.06, envMapIntensity: 0.04, specularIntensity: 0.6 });
   const lidMat = new THREE.MeshStandardMaterial({ color: "#7A3416", roughness: 0.8 });
   const eyes = [];
   const er = meta.eye.r;
@@ -220,6 +219,7 @@ function buildDog({ meta, geo, zone }, furLayers) {
     holder.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0.8, 0.04, 0.6 * s).normalize());
     const ballG = new THREE.SphereGeometry(er, 40, 28); ballG.rotateZ(-Math.PI / 2);
     const ball = new THREE.Mesh(ballG, eyeMat);
+    ball.position.x = -er * 0.18;   // глаз чуть глубже в глазнице
     holder.add(ball);
     const lidR = er * 1.1;
     const upper = new THREE.Group(), lower = new THREE.Group();
@@ -252,14 +252,39 @@ function buildDog({ meta, geo, zone }, furLayers) {
   const tongue = attach(new THREE.Mesh(tongueG, new THREE.MeshPhysicalMaterial({ color: "#D9607A", roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 })), "jaw", new THREE.Vector3(0.318, 0.343, 0));
   tongue.scale.set(0.028, 0.0045, 0.012); tongue.rotation.z = -0.35;
 
+  // вибриссы: усы на морде и пара волосков над глазами — тонкие тёмные изогнутые волоски
+  const whiskerMat = new THREE.MeshStandardMaterial({ color: "#2a1c15", roughness: 0.5, transparent: true, opacity: 0.75 });
+  const whisker = (root, dir, len, bend, r0) => {
+    const pts = [];
+    for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push(new THREE.Vector3(dir.x * len * t, dir.y * len * t - bend * t * t, dir.z * len * t)); }
+    const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, r0, 4), whiskerMat);
+    m.geometry.translate(root.x, root.y, root.z);
+    return m;
+  };
+  const wg = new THREE.Group();
+  for (const s of [1, -1]) {
+    for (let i = 0; i < 6; i++) {
+      const root = new THREE.Vector3(0.318 + (i % 3) * 0.008, 0.37 - Math.floor(i / 3) * 0.008, 0.0185 * s);
+      const dir = new THREE.Vector3(0.35 - (i % 3) * 0.25, 0.05 - Math.floor(i / 3) * 0.12, 0.92 * s).normalize();
+      wg.add(whisker(root, dir, 0.02 + (i % 3) * 0.005, 0.004, 0.0002));
+    }
+    wg.add(whisker(new THREE.Vector3(0.262, 0.442, 0.028 * s), new THREE.Vector3(0.6, 0.55, 0.55 * s).normalize(), 0.011, 0.002, 0.00017));
+  }
+  attach(wg, "head", new THREE.Vector3(0, 0, 0));
+
   return { model, bones, skeleton, shells, mats, eyes, ears, earMats, lidMat, tongue, zone, geo, meta };
 }
 
 function paint(dog, pal) {
   const base = new THREE.Color(pal.base), saddle = new THREE.Color(pal.saddle), tan = new THREE.Color(pal.tan), black = new THREE.Color("#120c0a");
-  const col = dog.geo.attributes.color, z = dog.zone, c = new THREE.Color();
+  const col = dog.geo.attributes.color, z = dog.zone, c = new THREE.Color(), P = dog.geo.attributes.position.array;
   for (let i = 0; i < col.count; i++) {
-    const s = z[i * 4] / 255, t = z[i * 4 + 1] / 255, b = z[i * 4 + 2] / 255, ao = z[i * 4 + 3] / 255;
+    const s = z[i * 4] / 255, b = z[i * 4 + 2] / 255, ao = z[i * 4 + 3] / 255;
+    let t = z[i * 4 + 1] / 255;
+    if (pal.noBrows) {   // у рыжей таксы нет подпалых «бровей»
+      const d = Math.hypot(P[i * 3] - 0.258, P[i * 3 + 1] - 0.446, Math.abs(P[i * 3 + 2]) - 0.025);
+      t *= sstep(d, 0.008, 0.016);
+    }
     c.copy(base).lerp(saddle, s * 0.95).lerp(tan, t * pal.tanK).lerp(black, b);
     c.multiplyScalar(0.3 + 0.7 * ao * ao);
     col.setXYZ(i, c.r, c.g, c.b);
@@ -272,10 +297,11 @@ function paint(dog, pal) {
 /* ---------- сцена и поведение ---------- */
 export function createDog3D(container, opts = {}) {
   const coarse = window.matchMedia?.("(pointer: coarse)").matches;
-  const o = { color: "red", mood: "normal", yaw: -0.55, interactive: true, onTap: null, fur: 0, shadows: true,
+  const o = { headScale: 1.17, color: "red", mood: "normal", yaw: -0.55, interactive: true, onTap: null, fur: 0, shadows: true,
     src: new URL("./dog3d/kulik.bin", import.meta.url).href, ...opts };
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  renderer.setPixelRatio(DPR);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.95;
@@ -544,7 +570,7 @@ export function createDog3D(container, opts = {}) {
       const tgt = M.ear + clamp(-vy * 3.5, -0.4, 1) + clamp(-vp * 0.12, -0.35, 0.35) - 0.25 * lie;
       u.v += ((tgt - u.a) * 95 - u.v * 7) * dt; u.a += u.v * dt;
       u.vx += ((clamp(-vyaw * 0.12 - spinV * 0.05, -0.6, 0.6) - u.ax) * 80 - u.vx * 6) * dt; u.ax += u.vx * dt;
-      e.rotation.set(-u.side * (0.1 + Math.max(-0.05, u.a) * 0.9) + u.ax * 0.35 * u.side, 0.42 * u.side, -0.1 + u.a * 0.3 + u.ax * 0.15 + 0.02 * Math.sin(T * 1.6 + u.side), "YXZ");
+      e.rotation.set(-u.side * (0.1 + Math.max(-0.05, u.a) * 0.9) + u.ax * 0.35 * u.side, 0.22 * u.side, -0.1 + u.a * 0.3 + u.ax * 0.15 + 0.02 * Math.sin(T * 1.6 + u.side), "YXZ");
     }
 
     // хвост — цепочка: основание задаёт ритм, остальные звенья догоняют с запаздыванием
@@ -596,16 +622,18 @@ export function createDog3D(container, opts = {}) {
     blob.material.opacity = 1 - Math.min(0.6, Math.max(0, pose.y) * 6);
   }
 
-  /* адаптивное качество: если кадры медленные — меньше слоёв шерсти, потом ниже разрешение */
+  /* адаптивное качество: если кадры стабильно медленные — сначала убираем слои шерсти,
+     потом мягкую тень; чёткость (разрешение) не опускаем ниже 2× — иначе такса «мылится» */
   let slow = 0;
   function adapt(dt) {
     if (!dog) return;
-    slow = dt > 0.026 ? slow + 1 : Math.max(0, slow - 1);
-    if (slow > 45) {
+    slow = dt > 0.034 ? slow + 1 : Math.max(0, slow - 2);
+    if (slow > 90) {
       slow = 0;
       const vis = dog.shells.filter((m) => m.visible);
       if (vis.length > 1) { vis[vis.length - 1].visible = false; if (vis.length > 2) vis[vis.length - 2].visible = false; }
-      else if (renderer.getPixelRatio() > 1) { renderer.setPixelRatio(1); resize(); }
+      else if (renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; ground.visible = false; scene.traverse((m) => { if (m.material) m.material.needsUpdate = true; }); }
+      else if (renderer.getPixelRatio() > 2) { renderer.setPixelRatio(2); resize(); }
     }
   }
 
@@ -628,6 +656,7 @@ export function createDog3D(container, opts = {}) {
     dog = buildDog(data, o.fur);
     paint(dog, PALETTES[palette]);
     world.add(dog.model);
+    dog.bones.head.scale.set(o.headScale * 1.04, o.headScale * 0.97, o.headScale * 0.97);
     kick();
   });
   kick();

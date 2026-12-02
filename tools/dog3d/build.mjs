@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "../../static/dog3d/kulik.bin");
-const VOX = +(process.env.VOX || 0.0027);
+const VOX = +(process.env.VOX || 0.0021);
 
 /* ---------- скелет ---------- */
 // [имя, родитель, x, y, z]
@@ -207,7 +207,7 @@ for (let k = 1; k < NZ - 1; k++) for (let j = 1; j < NY - 1; j++) for (let i = 1
   if (k < NZ - 1 && v0 !== (F[idx(i, j, k + 1)] < 0)) quad(vmap[cidx(i - 1, j - 1, k)], vmap[cidx(i, j - 1, k)], vmap[cidx(i, j, k)], vmap[cidx(i - 1, j, k)], !v0);
 }
 console.log("raw verts", pos.length / 3, "tris", tris.length / 3, Date.now() - t0, "ms");
-const TARGET = +(process.env.TRIS || 48000);
+const TARGET = +(process.env.TRIS || 85000);
 const dec = decimate(pos, tris, TARGET);
 pos.length = 0; for (const v of dec.pos) pos.push(v); tris.length = 0; for (const v of dec.tris) tris.push(v);
 const VC = pos.length / 3;
