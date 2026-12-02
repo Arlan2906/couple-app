@@ -1,0 +1,83 @@
+<meta charset="utf-8">
+<title>Новый Кулик</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="kulik.css">
+<style>
+  /* сетка карточек питомца во всех состояниях; карточки — те же .pet-card, что в приложении */
+  :root { --kp-ink: #4a2b33; --kp-muted: #8a6470; --kp-chip: #ffffff; --kp-on: #F0506E; }
+  body { font-family: Nunito, system-ui, sans-serif; }
+  .kp { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding-block: 18px 40px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .kp h1 { margin: 0 0 4px; font-size: 24px; font-weight: 800; color: var(--kp-ink); text-wrap: balance; }
+  .kp .lead { margin: 0 0 16px; color: var(--kp-muted); font-size: 15px; max-width: 62ch; }
+  .kp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .kp-item { min-width: 0; display: grid; gap: 8px; }
+  .kp-item h2 { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--kp-muted); }
+  .kp-item p { margin: 0; font-size: 13.5px; color: var(--kp-muted); }
+  .kp .pet-card { position: relative; overflow: hidden; }
+  .kp .pet-stage { height: 230px; }
+  .kp-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .kp-btns button { font: inherit; font-weight: 800; font-size: 13px; border: 0; border-radius: 999px; padding: 7px 12px;
+    background: var(--kp-chip); color: var(--kp-ink); box-shadow: 0 2px 6px rgba(120,40,60,.12); cursor: pointer; }
+  .kp-btns button:focus-visible { outline: 3px solid var(--kp-on); outline-offset: 2px; }
+  .kp-house { display: grid; place-items: center; height: 230px; }
+  .kp-house svg { width: 70%; height: auto; }
+</style>
+
+<div class="kp">
+  <h1>Кулик — новая такса</h1>
+  <p class="lead">Рисованная векторная графика, без 3D и картинок. Коснитесь экрана — глаза следят за пальцем. Тап по таксе — повернёт голову, завиляет, иногда потянется и зевнёт. Кнопки под карточками повторяют действия из приложения.</p>
+  <div class="kp-grid" id="grid"></div>
+</div>
+
+<script src="kulik-art.js"></script>
+<script src="kulik-preview-extras.js"></script>
+<script src="kulik-life.js"></script>
+<script>
+  // те же классы, что ставит drawPet() в приложении
+  const CARDS = [
+    { t: "Обычное", st: "ok", note: "Дышит, моргает раз в 3–6 секунд, принюхивается, хвост спокойно метёт пол.", acts: ["pet", "feed", "bark"] },
+    { t: "Радость", st: "happy", note: "Частое дыхание с языком, хвост виляет с инерцией, уши приподняты.", acts: ["pet", "bark"] },
+    { t: "Грусть", st: "sad", note: "Веки приопущены, брови домиком, хвост почти неподвижен.", acts: ["pet", "feed"] },
+    { t: "Голод", st: "hungry", note: "Смотрит вниз, на миску, грустные брови.", acts: ["feed"] },
+    { t: "Переживает", st: "worried", note: "Когда у одного из вас плохое настроение.", acts: ["pet"] },
+    { t: "Скучает", st: "bored", note: "Голова набок, хвост едва шевелится.", acts: ["pet"] },
+    { t: "Сон", st: "sleep", sleep: true, note: "Свернулся калачиком, медленное глубокое дыхание." },
+    { t: "Письмо в зубах", st: "ok", letter: true, note: "Держит конверт, пока его не откроют." },
+    { t: "В гардеробе", st: "happy", wear: { head: "cap", neck: "scarf" }, note: "Вещи из гардероба садятся как раньше.", acts: ["pet"] },
+    { t: "Малыш", st: "ok", stage: "baby", note: "Первые уровни — размер меньше.", acts: ["pet"] },
+  ];
+  const ACT = { pet: "Погладить", feed: "Покормить", bark: "Гав" };
+  const grid = document.getElementById("grid");
+  for (const c of CARDS) {
+    const fig = c.sleep ? KulikArt.sleepSvg({}) : KulikArt.svg({ letter: !!c.letter, ...(c.wear || {}) });
+    const el = document.createElement("div");
+    el.className = "kp-item";
+    el.innerHTML = `<h2>${c.t}</h2>
+      <div class="pet-card room st-${c.st} sg-${c.stage || "adult"} ${c.sleep ? "sleep-floor" : ""}">
+        <div class="pet-stage">
+          ${c.sleep ? `<div class="zzz"><i>z</i><i>z</i><i>Z</i></div>` : ""}
+          <div class="pet-emoji dogwrap ${c.sleep ? "lying" : ""}">${fig}</div>
+          <div class="shadow"></div>
+        </div>
+      </div>
+      <p>${c.note}</p>
+      ${c.acts ? `<div class="kp-btns">${c.acts.map((a) => `<button type="button" data-a="${a}">${ACT[a]}</button>`).join("")}</div>` : ""}`;
+    grid.appendChild(el);
+    el.querySelectorAll("[data-a]").forEach((b) => b.addEventListener("click", () => {
+      const e = el.querySelector(".pet-emoji"), a = b.dataset.a;
+      const cls = a === "bark" ? "bark" : "act-" + a;
+      e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls);
+      setTimeout(() => e.classList.remove(cls), a === "bark" ? 800 : 2900);
+    }));
+  }
+  // голова в будке
+  const house = document.createElement("div");
+  house.className = "kp-item";
+  house.innerHTML = `<h2>В будке</h2><div class="pet-card room st-sleep sg-adult"><div class="kp-house"><svg viewBox="28 184 68 54">${KulikArt.houseHead({})}</svg></div></div><p>Выглядывает из домика.</p>`;
+  grid.appendChild(house);
+  KulikLife.attach(document);
+  window.READY = 1;
+</script>

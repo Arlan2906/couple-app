@@ -1,0 +1,28 @@
+/* Кулик — реалистичная такса. Дополняет style.css, ничего в нём не меняя:
+   хвост, веки, зрачки, нос, уши и дыхание двигает kulik-life.js (пружины, requestAnimationFrame),
+   остальные состояния — прежние классы st-*, act-*, bark, trick-*. */
+.dog.tax.real [data-k] { transform-box: view-box; }
+.dog.tax.real .tail { animation: none !important; transform: none !important; }
+.dog.tax.real .eyes-open { animation: none; }
+.dog.tax.real .blush { display: none; }
+
+/* потягивается и зевает после касания */
+.dog.tax.real.kr-yawn .mouth-open, .dog.tax.real.kr-yawn .tongue { display: inline !important; opacity: 1 !important; }
+.dog.tax.real.kr-yawn .mouth-smile, .dog.tax.real.kr-yawn .mouth-sad { display: none !important; }
+
+/* спит калачиком: медленное глубокое дыхание */
+.dog-sleep.tax.real .ds-breath { transform-origin: 138px 114px; animation: krBreath 5.2s ease-in-out infinite; }
+.dog-sleep.tax.real .ds-head { transform-origin: 96px 112px; animation: krHead 5.2s ease-in-out infinite; }
+.dog-sleep.tax.real .ds-ear-l { transform-origin: 70px 66px; animation: krEar 9s ease-in-out infinite; }
+.dog-sleep.tax.real .ds-tail { transform-origin: 218px 100px; animation: krTail 11s ease-in-out infinite; }
+@keyframes krBreath { 0%, 100% { transform: scale(1, 1); } 42% { transform: scale(1.012, 1.05); } }
+@keyframes krHead { 0%, 100% { transform: translateY(0) rotate(0); } 42% { transform: translateY(-.7px) rotate(-.7deg); } }
+@keyframes krEar { 0%, 86%, 100% { transform: rotate(0); } 89% { transform: rotate(-4deg); } 92% { transform: rotate(1deg); } }
+@keyframes krTail { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-1.4deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dog-sleep.tax.real * { animation: none !important; }
+}
+
+/* голова в будке: спит, без слоёв для состояний */
+.kr-house .brows, .kr-house .mouth-sad { display: none; }
