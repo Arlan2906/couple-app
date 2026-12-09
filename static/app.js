@@ -1070,7 +1070,7 @@ function windowWeather(w) {
   return "";
 }
 /* Праздничное убранство комнаты питомца: гирлянда с флажками, шарики, конфетти (круглая дата или день рождения) */
-function festiveDecor() {
+function festiveDecor(num) {
   const cols = ["#FF6F9C", "#FFC94D", "#7FC8F8", "#9BE08A", "#C9A7FF"];
   let flags = `<path d="M-4 66 Q100 104 200 66 Q300 104 404 66" fill="none" stroke="#7a5a50" stroke-width="1.4"/>`;
   let n = 0;
@@ -1084,9 +1084,14 @@ function festiveDecor() {
   const balloon = (x, y, c, d) => `<g class="balloon" style="animation-delay:${d}s"><path d="M${x} ${y + 24} C${x - 2} ${y + 50} ${x + 3} ${y + 62} ${x} ${y + 86}" stroke="#8a7a74" stroke-width="1" fill="none"/>
     <ellipse cx="${x}" cy="${y}" rx="12" ry="15" fill="${c}"/><ellipse cx="${x - 4}" cy="${y - 5}" rx="3" ry="5" fill="#fff" opacity=".4" transform="rotate(20 ${x - 4} ${y - 5})"/>
     <path d="M${x - 2.5} ${y + 15} L${x + 2.5} ${y + 15} L${x} ${y + 19}Z" fill="${c}"/></g>`;
+  const digits = String(num ?? ""), fs = digits.length > 2 ? 34 : digits.length > 1 ? 46 : 66;
+  const foil = digits ? `<g class="balloon foil" style="animation-delay:.3s"><path d="M326 190 C266 214 271 224 326 240" stroke="#8a7a74" stroke-width="1" fill="none"/>
+    <text x="326" y="${(168 + fs * 0.12).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="900" font-family="Nunito, system-ui, sans-serif" fill="url(#foilg)" stroke="#C98A12" stroke-width="2.4" paint-order="stroke" stroke-linejoin="round">${esc(digits)}</text>
+    <text x="326" y="${(168 + fs * 0.12).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="900" font-family="Nunito, system-ui, sans-serif" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".8" transform="translate(-1.4 -1.4)">${esc(digits)}</text></g>` : "";
+  const defs = `<defs><linearGradient id="foilg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE27A"/><stop offset=".5" stop-color="#FFC21F"/><stop offset="1" stop-color="#FF9F1C"/></linearGradient></defs>`;
   const dots = [[40, 130, 0], [130, 150, 1], [226, 128, 2], [310, 160, 3], [352, 120, 4], [90, 176, 1], [180, 118, 3], [268, 184, 0]]
     .map(([x, y, i]) => `<rect class="conf" style="animation-delay:${i * .5}s" x="${x}" y="${y}" width="5" height="9" rx="1.5" fill="${cols[i % cols.length]}" transform="rotate(${i * 37} ${x} ${y})"/>`).join("");
-  return `<g class="festive">${dots}${balloon(322, 150, "#FF6F9C", 0)}${balloon(344, 164, "#7FC8F8", .6)}${balloon(304, 170, "#FFC94D", 1.1)}${flags}</g>`;
+  return `<g class="festive">${defs}${dots}${balloon(298, 160, "#FFC94D", 1.1)}${balloon(352, 150, "#FF6F9C", 0)}${balloon(354, 182, "#7FC8F8", .6)}${foil}${flags}</g>`;
 }
 
 function bdayCake(b) {
@@ -1265,7 +1270,7 @@ function petRoomSvg(p, mode, spot) {
     <ellipse cx="204" cy="252" rx="128" ry="25" fill="${C.rug}"/><ellipse cx="204" cy="252" rx="128" ry="25" fill="none" stroke="${C.rugB}" stroke-width="3"/>
     <ellipse cx="204" cy="252" rx="104" ry="19" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.4" stroke-dasharray="5 5"/>
     ${doghouse}${toys}${bdayCake(p.birthday)}
-    ${(p.birthday || state.me?.couple?.milestone) ? festiveDecor() : ""}
+    ${(p.birthday || state.me?.couple?.milestone) ? festiveDecor(p.birthday?.n ?? state.me.couple.milestone.n) : ""}
     </g>
     <rect width="400" height="300" fill="url(#pr-vig)"/>
   </svg>`;
