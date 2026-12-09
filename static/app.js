@@ -953,7 +953,7 @@ const SWEATER = `<g class="wear"><path d="M64 142 C 64 118, 80 106, 100 106 C 12
 function outfitOf(p) {
   const o = p.outfit || {};
   const cold = p.weather && (p.weather.kind === "snow" || p.weather.temp <= 0);
-  return { head: p.birthday ? "party" : o.head, neck: o.neck || (cold ? "scarf" : null), letter: !!p.letter };
+  return { head: (p.birthday || state.me?.couple?.milestone) ? "party" : o.head, neck: o.neck || (cold ? "scarf" : null), letter: !!p.letter };
 }
 
 /* ---------- трюки ---------- */
