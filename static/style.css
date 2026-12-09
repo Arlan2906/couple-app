@@ -638,6 +638,10 @@ body::before { content: ""; position: fixed; left: 0; right: 0; top: 0; bottom: 
 @keyframes msFall { to { transform: translateY(120px) rotate(320deg); } }
 @keyframes msBeat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.18); } 30% { transform: scale(1); } 45% { transform: scale(1.12); } }
 .scene-svg .flag { animation: scFlag 2.2s ease-in-out infinite; }
+.festive .balloon { animation: balloonUp 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes balloonUp { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-5px) rotate(2deg); } }
+.festive .conf { animation: confFall 4s ease-in-out infinite; }
+@keyframes confFall { 0%, 100% { opacity: .95; transform: translateY(0); } 50% { opacity: .55; transform: translateY(6px); } }
 @keyframes scFlag { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
 
 /* ===== ответ на настроение ===== */

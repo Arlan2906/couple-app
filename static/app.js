@@ -1069,6 +1069,26 @@ function windowWeather(w) {
   if (w.kind === "cloud") return `<g class="cloud-slow" opacity=".95"><ellipse cx="300" cy="104" rx="16" ry="6" fill="#E6E9F2"/><ellipse cx="314" cy="99" rx="10" ry="6" fill="#E6E9F2"/><ellipse cx="338" cy="120" rx="12" ry="4.6" fill="#DADFEA"/></g>`;
   return "";
 }
+/* Праздничное убранство комнаты питомца: гирлянда с флажками, шарики, конфетти (круглая дата или день рождения) */
+function festiveDecor() {
+  const cols = ["#FF6F9C", "#FFC94D", "#7FC8F8", "#9BE08A", "#C9A7FF"];
+  let flags = `<path d="M-4 66 Q100 104 200 66 Q300 104 404 66" fill="none" stroke="#7a5a50" stroke-width="1.4"/>`;
+  let n = 0;
+  for (const x0 of [-4, 200]) {                                              // две дуги гирлянды, флажки — по точкам кривой
+    for (let j = 0; j < 8; j++, n++) {
+      const t = (j + 0.5) / 8, u = 1 - t;
+      const x = u * u * x0 + 2 * u * t * (x0 + 104) + t * t * (x0 + 204), y = u * u * 66 + 2 * u * t * 104 + t * t * 66;
+      flags += `<path class="flag" style="animation-delay:${(n % 5) * .2}s;transform-origin:${x.toFixed(1)}px ${y.toFixed(1)}px" d="M${(x - 8).toFixed(1)} ${y.toFixed(1)} L${(x + 8).toFixed(1)} ${y.toFixed(1)} L${x.toFixed(1)} ${(y + 17).toFixed(1)}Z" fill="${cols[n % cols.length]}"/>`;
+    }
+  }
+  const balloon = (x, y, c, d) => `<g class="balloon" style="animation-delay:${d}s"><path d="M${x} ${y + 24} C${x - 2} ${y + 50} ${x + 3} ${y + 62} ${x} ${y + 86}" stroke="#8a7a74" stroke-width="1" fill="none"/>
+    <ellipse cx="${x}" cy="${y}" rx="12" ry="15" fill="${c}"/><ellipse cx="${x - 4}" cy="${y - 5}" rx="3" ry="5" fill="#fff" opacity=".4" transform="rotate(20 ${x - 4} ${y - 5})"/>
+    <path d="M${x - 2.5} ${y + 15} L${x + 2.5} ${y + 15} L${x} ${y + 19}Z" fill="${c}"/></g>`;
+  const dots = [[40, 130, 0], [130, 150, 1], [226, 128, 2], [310, 160, 3], [352, 120, 4], [90, 176, 1], [180, 118, 3], [268, 184, 0]]
+    .map(([x, y, i]) => `<rect class="conf" style="animation-delay:${i * .5}s" x="${x}" y="${y}" width="5" height="9" rx="1.5" fill="${cols[i % cols.length]}" transform="rotate(${i * 37} ${x} ${y})"/>`).join("");
+  return `<g class="festive">${dots}${balloon(322, 150, "#FF6F9C", 0)}${balloon(344, 164, "#7FC8F8", .6)}${balloon(304, 170, "#FFC94D", 1.1)}${flags}</g>`;
+}
+
 function bdayCake(b) {
   if (!b) return "";
   const n = b.kind === "year" ? Math.min(b.n, 5) : Math.min(b.n, 5);
@@ -1245,6 +1265,7 @@ function petRoomSvg(p, mode, spot) {
     <ellipse cx="204" cy="252" rx="128" ry="25" fill="${C.rug}"/><ellipse cx="204" cy="252" rx="128" ry="25" fill="none" stroke="${C.rugB}" stroke-width="3"/>
     <ellipse cx="204" cy="252" rx="104" ry="19" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.4" stroke-dasharray="5 5"/>
     ${doghouse}${toys}${bdayCake(p.birthday)}
+    ${(p.birthday || state.me?.couple?.milestone) ? festiveDecor() : ""}
     </g>
     <rect width="400" height="300" fill="url(#pr-vig)"/>
   </svg>`;
