@@ -16,6 +16,7 @@ from sqlalchemy import select
 from . import config
 from .api import today
 from .bot import notify
+from .contracts import tick as contracts_tick
 from .dates import milestone
 from .db import Couple, Mood, SentLog, Session, User
 from .digest import weekly_text
@@ -38,6 +39,7 @@ async def mood_reminder(slot: str, key: str = "", force: bool = False, weekly: b
     if slot not in TEXTS:
         raise HTTPException(400, "slot = morning | evening")
 
+    await contracts_tick()   # заодно: напоминания о штрафах и итоги договоров
     d = today()
     log_key = f"mood:{slot}:{d.isoformat()}"
     async with Session() as s:

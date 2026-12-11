@@ -7,7 +7,7 @@ try { tg?.setHeaderColor?.("#FFDCE8"); tg?.setBackgroundColor?.("#FFDCE8"); tg?.
 const $ = (s, el = document) => el.querySelector(s);
 const view = $("#view");
 const START_TAB = new URLSearchParams(location.search).get("tab");
-const state = { me: null, tab: ["us", "pet", "wishes", "mood", "more", "notes", "goals", "bucket"].includes(START_TAB) ? START_TAB : "us", wishSide: "mine" };
+const state = { me: null, tab: ["us", "pet", "wishes", "mood", "more", "notes", "goals", "bucket", "contracts"].includes(START_TAB) ? START_TAB : "us", wishSide: "mine" };
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = (n) => `${Number(n || 0).toLocaleString("ru-RU")} ₸`;
@@ -111,11 +111,13 @@ const MORE_SECTIONS = [
   { tab: "notes", icon: "letter", title: "Несказанное", desc: "То, что сложно сказать вслух" },
   { tab: "goals", icon: "wallet", title: "Копилка", desc: "Копим вместе на цели" },
   { tab: "bucket", icon: "check", title: "Мечты", desc: "Что хотим сделать вместе" },
+  { tab: "contracts", icon: "scroll", title: "Договоры", desc: "Челленджи со штрафами" },
 ];
 const MORE_ICONS = {
   letter: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>`,
   wallet: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/></svg>`,
   check: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>`,
+  scroll: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h7M9 14.5h7"/><circle cx="10.5" cy="18.2" r="1.3"/></svg>`,
 };
 const isMoreSection = (tab) => MORE_SECTIONS.some((x) => x.tab === tab);
 
@@ -157,7 +159,7 @@ function backLink() {
 }
 
 const RENDERERS = { us: () => renderUs(), pet: () => renderPet(), wishes: () => renderWishes(), mood: () => renderMood(),
-  more: () => renderMore(), notes: () => renderNotes(), goals: () => renderGoals(), bucket: () => renderBucket() };
+  more: () => renderMore(), notes: () => renderNotes(), goals: () => renderGoals(), bucket: () => renderBucket(), contracts: () => renderContracts() };
 
 async function render() {
   const fn = RENDERERS[state.tab] || renderUs;
@@ -503,8 +505,127 @@ const goalCard = (g) => `
     <div class="bar"><i style="width:${g.percent}%"></i></div>
     <div class="row between"><span class="sum">${money(g.total)} <span class="muted">из ${money(g.target)}</span></span><span class="progress-line">${g.percent}%</span></div>
     <div class="who muted">${Object.entries(g.by_user).map(([n, s]) => `${esc(n)}: ${money(s)}`).join(" · ") || "пока никто не внёс"}</div>
+    ${(g.history || []).filter((h) => h.note).slice(0, 3).map((h) => `<div class="goal-note muted"><span>${h.amount > 0 ? "+" : "−"}${money(Math.abs(h.amount))}</span> ${esc(h.note)}</div>`).join("")}
     <div class="row" style="margin-top:12px"><button class="small" data-dep="${g.id}">+ Пополнить</button><button class="small ghost" data-dep="${g.id}" data-sign="-">− Снять</button></div>
   </div>`;
+
+/* ---------- Договоры ---------- */
+const CT_ICO = {
+  ban: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/></svg>`,
+  ok: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m8.2 12.2 2.6 2.6 5-5.4"/></svg>`,
+  gift: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M12 8v13M19 12v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8M12 8S10.5 3.5 7.8 3.5a2.2 2.2 0 0 0 0 4.5M12 8s1.5-4.5 4.2-4.5a2.2 2.2 0 0 1 0 4.5"/></svg>`,
+  coin: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M14.6 9.2c-.5-.9-1.5-1.3-2.6-1.3-1.5 0-2.6.8-2.6 2 0 3 5.4 1.5 5.4 4.2 0 1.2-1.1 2-2.8 2-1.2 0-2.3-.5-2.8-1.5M12 6.5v1.4M12 16.1v1.4"/></svg>`,
+  clock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>`,
+};
+const CT_STATE = { active: "Идёт", upcoming: "Скоро старт", done: "Выполнен", failed: "Не выполнен" };
+const CT_REWARD = { in_game: "ещё в игре", burned: "сгорела", earned: "заслужена" };
+
+function ctLeft(min) {
+  const a = Math.abs(min), h = Math.floor(a / 60), m = a % 60;
+  const t = h >= 1 ? `${h} ч${m ? ` ${m} мин` : ""}` : `${m} мин`;
+  return min >= 0 ? `осталось ${t}` : `просрочено на ${t}`;
+}
+
+function contractCard(c) {
+  const pct = c.total_days ? Math.round((c.day_no * 100) / c.total_days) : 0;
+  const unpaid = c.breaches.filter((b) => !b.paid);
+  const lastUnpaidId = c.breaches[0] && !c.breaches[0].paid ? c.breaches[0].id : null;
+  const money0 = (n) => money(n);
+  const days = c.state === "upcoming" ? "Старт " + shortDate(c.start)
+    : c.state === "active" ? `День ${c.day_no} из ${c.total_days}` : `${c.total_days} ${plural(c.total_days, "день", "дня", "дней")}`;
+  const left = c.state === "active" ? (c.days_left ? `осталось ${c.days_left} ${plural(c.days_left, "день", "дня", "дней")}` : "последний день") : "";
+  return `
+  <div class="card ct ct-${c.state}">
+    <div class="row between"><div class="ct-title">${esc(c.title)}</div>
+      <span class="ct-state">${CT_STATE[c.state]}</span>${c.can_delete ? `<button class="icon" data-ct-del="${c.id}" aria-label="Удалить договор">⋯</button>` : ""}</div>
+    <div class="ct-who muted">Участник <b>${esc(c.participant)}</b> · контролёр <b>${esc(c.controller)}</b></div>
+    <div class="row between ct-days"><span>${days}</span><span class="muted">${left}</span></div>
+    <div class="bar"><i style="width:${pct}%"></i></div>
+    <div class="muted">${fmtDate(c.start)} — ${fmtDate(c.end)}</div>
+    <div class="ct-grid">
+      <div><b>${c.clean_days}</b><span>${plural(c.clean_days, "день", "дня", "дней")} без срыва</span></div>
+      <div><b>${c.state === "active" ? c.days_left : c.state === "upcoming" ? c.total_days : 0}</b><span>${c.state === "upcoming" ? "дней в договоре" : "дней осталось"}</span></div>
+      <div class="${c.fines_unpaid ? "bad" : ""}"><b>${money0(c.fines_total)}</b><span>штрафов</span></div>
+    </div>
+    ${c.fines_total ? `<div class="muted ct-paidline">Внесено в копилку ${money0(c.fines_paid)} из ${money0(c.fines_total)}</div>` : ""}
+    <div class="ct-reward rw-${c.reward.state}">${CT_ICO.gift}<span>${c.reward.text ? `Награда: ${esc(c.reward.text)}` : "Награда не задана"}</span><b>${CT_REWARD[c.reward.state]}</b></div>
+    ${unpaid.map((b) => `
+      <div class="ct-debt ${b.pay_left_min < 0 ? "late" : ""}">
+        <div class="row"><span class="ct-ic">${CT_ICO.coin}</span>
+          <div class="grow"><b>Штраф ${money0(b.amount)}</b> · срыв №${b.n}${b.hidden ? " (скрытый)" : ""}
+            <div class="muted">${CT_ICO.clock.replace("<svg", '<svg class="mini"')} ${ctLeft(b.pay_left_min)} · в «${esc(c.goal)}»</div></div></div>
+        <div class="row" style="margin-top:10px"><button class="small" data-ct-pay="${c.id}:${b.id}">Отметить оплаченным</button>
+          ${c.role === "controller" && b.id === lastUnpaidId ? `<button class="small ghost" data-ct-cancel="${c.id}:${b.id}">Отменить срыв</button>` : ""}</div>
+      </div>`).join("")}
+    ${c.can_breach ? `<button class="ct-btn bad" data-ct-breach="${c.id}" data-amount="${c.next_fine.self}">Я сорвался</button>` : ""}
+    ${c.can_catch ? `<button class="ct-btn bad" data-ct-breach="${c.id}" data-amount="${c.next_fine.caught}" data-caught="1">Поймал(а) на срыве</button>` : ""}
+    <div class="ct-rules">
+      ${c.forbidden.length ? `<div class="ct-rt">Запрещено</div>${c.forbidden.map((x) => `<div class="ct-r no">${CT_ICO.ban}<span>${esc(x)}</span></div>`).join("")}` : ""}
+      ${c.allowed.length ? `<div class="ct-rt">Можно</div>${c.allowed.map((x) => `<div class="ct-r yes">${CT_ICO.ok}<span>${esc(x)}</span></div>`).join("")}` : ""}
+      ${c.rule ? `<div class="muted ct-rule">${esc(c.rule)}</div>` : ""}
+      <div class="muted ct-rule">Штраф за первый срыв ${money0(c.fine_start)}${c.fine_mult > 1 ? `, дальше ×${c.fine_mult} за каждый следующий` : ""}. Скрытый срыв (поймал контролёр) — ×${c.hidden_mult}. Оплата в течение ${c.pay_hours} ч, деньги идут в «${esc(c.goal)}».</div>
+    </div>
+    ${c.breaches.length ? `<details class="ct-hist"><summary>История срывов · ${c.breaches.length}</summary>
+      ${c.breaches.map((b) => `<div class="ct-h"><span>${fmtDate(b.day)}</span><span class="grow">№${b.n} · ${b.hidden ? `поймал(а) ${esc(b.by)}` : "сам(а) признался(лась)"}</span><b>${money0(b.amount)}</b><i class="${b.paid ? "ok" : "no"}">${b.paid ? "оплачен" : "долг"}</i></div>`).join("")}
+    </details>` : ""}
+  </div>`;
+}
+
+async function renderContracts() {
+  const d = await api("/api/contracts");
+  view.innerHTML = d.contracts.length ? `<h2>Договоры <small>${d.contracts.filter((c) => c.state === "active").length} идёт</small></h2>${d.contracts.map(contractCard).join("")}`
+    : `<div class="empty">Договор — это челлендж на двоих: что-то не делаем до даты, за срыв платим штраф в копилку, за победу — награда. Нажми «+», чтобы заключить первый.</div>`;
+  const reload = () => render();
+  view.querySelectorAll("[data-ct-breach]").forEach((b) => (b.onclick = async () => {
+    const caught = !!b.dataset.caught, amt = money(Number(b.dataset.amount));
+    if (!(await confirmAsk(caught ? `Записать срыв? Штраф ${amt} (скрытый срыв — вдвое больше)` : `Записать срыв? Штраф ${amt}`))) return;
+    try { await api(`/api/contracts/${b.dataset.ctBreach}/breach`, { method: "POST" }); haptic("heavy"); } catch { return; }
+    toast("Срыв записан, партнёру ушло уведомление"); reload();
+  }));
+  view.querySelectorAll("[data-ct-pay]").forEach((b) => (b.onclick = async () => {
+    const [cid, bid] = b.dataset.ctPay.split(":");
+    if (!(await confirmAsk("Штраф оплачен? Сумма запишется в копилку"))) return;
+    try { await api(`/api/contracts/${cid}/breaches/${bid}/pay`, { method: "POST" }); } catch { return; }
+    success(); toast("Записано в копилку"); reload();
+  }));
+  view.querySelectorAll("[data-ct-cancel]").forEach((b) => (b.onclick = async () => {
+    const [cid, bid] = b.dataset.ctCancel.split(":");
+    if (!(await confirmAsk("Отменить этот срыв? Штраф снимется"))) return;
+    try { await api(`/api/contracts/${cid}/breaches/${bid}`, { method: "DELETE" }); } catch { return; }
+    reload();
+  }));
+  view.querySelectorAll("[data-ct-del]").forEach((b) => (b.onclick = async () => {
+    if (!(await confirmAsk("Удалить договор вместе с историей срывов?"))) return;
+    try { await api(`/api/contracts/${b.dataset.ctDel}`, { method: "DELETE" }); } catch { return; }
+    reload();
+  }));
+  fab(() => {
+    const d0 = todayIso();
+    openSheet(`
+      <h3>Новый договор</h3>
+      <label>Название</label><input name="title" maxlength="200" placeholder="Без сладкого до отпуска" required>
+      <label>Кто участник</label>
+      <div class="chips">${d.members.map((m, i) => `<label class="chip"><input type="radio" name="who" value="${m.id}" ${m.id === d.me.id ? "checked" : ""}><span>${esc(m.name)}</span></label>`).join("")}</div>
+      <div class="muted" style="margin-top:6px">Второй станет контролёром</div>
+      <div class="row" style="gap:10px"><div class="grow"><label>Начало</label><input type="date" name="start" value="${d0}" required></div>
+        <div class="grow"><label>Конец</label><input type="date" name="end" required></div></div>
+      <label>Запрещено (по пункту на строку)</label><textarea name="forbidden" placeholder="Газировка&#10;Сладкие чаи"></textarea>
+      <label>Разрешено (по пункту на строку)</label><textarea name="allowed" placeholder="Вода&#10;Обычный чай"></textarea>
+      <label>Что считается срывом</label><input name="rule" maxlength="300" placeholder="Даже один глоток">
+      <div class="row" style="gap:10px"><div class="grow"><label>Первый штраф, ₸</label><input name="fine_start" type="number" min="1" inputmode="numeric" value="5000" required></div>
+        <div class="grow"><label>Рост за срыв</label><select name="fine_mult"><option value="2" selected>×2</option><option value="3">×3</option><option value="1">не растёт</option></select></div></div>
+      <label>Награда за победу</label><input name="reward" maxlength="200" placeholder="Ужин в ресторане">
+      <label>Куда идут штрафы</label>
+      <select name="goal"><option value="">Выбрать копилку автоматически</option>${d.goals.map((g) => `<option value="${g.id}">${esc(g.title)}</option>`).join("")}</select>`,
+      async (f) => {
+        if (f.end.value < f.start.value) { toast("Конец раньше начала"); throw new Error("dates"); }
+        await api("/api/contracts", { method: "POST", json: {
+          title: f.title.value, participant_id: Number(f.who.value), start: f.start.value, end: f.end.value,
+          forbidden: f.forbidden.value, allowed: f.allowed.value, rule: f.rule.value, fine_start: Number(f.fine_start.value),
+          fine_mult: Number(f.fine_mult.value), reward: f.reward.value, goal_id: f.goal.value ? Number(f.goal.value) : null } });
+      });
+  });
+}
 
 /* ---------- Мечты (бакет-лист) ---------- */
 async function renderBucket() {

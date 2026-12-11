@@ -16,6 +16,7 @@ from .pet import router as pet_router
 from .notes import router as notes_router
 from .house import router as house_router
 from .kulik import router as kulik_router
+from .contracts import router as contracts_router, cron_router as contracts_cron_router, seed_first, tick as contracts_tick
 from .bot import bot, dp, setup_bot
 from .db import init_db
 
@@ -52,9 +53,18 @@ async def keepalive() -> None:
                 log.warning("keepalive не удался: %s", e)
 
 
+async def contracts_loop() -> None:
+    """Раз в полчаса: напоминания о неоплаченных штрафах и итоги договоров (пока сервис не спит)."""
+    while True:
+        await asyncio.sleep(30 * 60)
+        await contracts_tick()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
+    await seed_first()
+    cl = asyncio.create_task(contracts_loop())
     task = None
     ka = asyncio.create_task(keepalive()) if config.BOT_MODE == "webhook" and config.WEBAPP_URL else None
     if bot:
@@ -72,6 +82,7 @@ async def lifespan(app: FastAPI):
     else:
         log.warning("BOT_TOKEN не задан — бот не запущен (режим разработки)")
     yield
+    cl.cancel()
     if ka:
         ka.cancel()
     if task:
@@ -97,6 +108,8 @@ app.include_router(pet_router)
 app.include_router(notes_router)
 app.include_router(house_router)
 app.include_router(kulik_router)
+app.include_router(contracts_router)
+app.include_router(contracts_cron_router)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 

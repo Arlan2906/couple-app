@@ -230,6 +230,17 @@ async def load(s: AsyncSession, user: User) -> dict:
     out = pet_out(pet, user, actions, names, await mood_ctx(s, user.couple_id, mem))
     from .kulik import extras  # локально: kulik импортирует pet
     out.update(await extras(s, pet, user))
+    try:   # договоры: Кулик грустит в день срыва и радуется на круглых сериях
+        from .contracts import pet_hint
+        hint = await pet_hint(s, user.couple_id)
+        if hint and out["status"] in ("happy", "ok", "bored", "worried"):
+            kind, text = hint
+            if kind == "sad":
+                out["status"], out["status_text"] = "sad", text
+            elif out["status"] in ("happy", "ok"):
+                out["status"], out["status_text"], out["cheer"] = "happy", text, text
+    except Exception:
+        logging.getLogger("pet").exception("реакция на договоры не удалась")
     return {"pet": out, "kinds": KINDS}
 
 
