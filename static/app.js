@@ -478,8 +478,15 @@ async function drawCal(moodData) {
 /* ---------- Копилка ---------- */
 async function renderGoals() {
   const goals = await api("/api/goals");
-  view.innerHTML = goals.length ? `<h2>Копим вместе</h2>${goals.map(goalCard).join("")}`
-    : `<div class="empty">Заведите цель — поездка, подарок, что угодно. Отмечайте, кто сколько отложил.</div>`;
+  const open = goals.filter((g) => !g.closed), closed = goals.filter((g) => g.closed);
+  view.innerHTML = (open.length ? `<h2>Копим вместе</h2>${open.map(goalCard).join("")}`
+    : `<div class="empty">Заведите цель — поездка, подарок, что угодно. Отмечайте, кто сколько отложил.</div>`)
+    + (closed.length ? `<details class="ct-hist goals-closed"><summary>Закрытые цели · ${closed.length}</summary>${closed.map(goalCard).join("")}</details>` : "");
+  view.querySelectorAll("[data-close-goal]").forEach((b) => (b.onclick = async () => {
+    const reopen = b.dataset.reopen === "1";
+    if (!reopen && !(await confirmAsk("Закрыть цель? Она уйдёт в «Закрытые», история сохранится, пополнять её будет нельзя"))) return;
+    await api(`/api/goals/${b.dataset.closeGoal}/close${reopen ? "?reopen=true" : ""}`, { method: "POST" }); render();
+  }));
   view.querySelectorAll("[data-dep]").forEach((b) => (b.onclick = () => {
     const sign = b.dataset.sign === "-" ? -1 : 1;
     openSheet(`
@@ -506,7 +513,7 @@ const goalCard = (g) => `
     <div class="row between"><span class="sum">${money(g.total)} <span class="muted">из ${money(g.target)}</span></span><span class="progress-line">${g.percent}%</span></div>
     <div class="who muted">${Object.entries(g.by_user).map(([n, s]) => `${esc(n)}: ${money(s)}`).join(" · ") || "пока никто не внёс"}</div>
     ${(g.history || []).filter((h) => h.note).slice(0, 3).map((h) => `<div class="goal-note muted"><span>${h.amount > 0 ? "+" : "−"}${money(Math.abs(h.amount))}</span> ${esc(h.note)}</div>`).join("")}
-    <div class="row" style="margin-top:12px"><button class="small" data-dep="${g.id}">+ Пополнить</button><button class="small ghost" data-dep="${g.id}" data-sign="-">− Снять</button></div>
+    <div class="row" style="margin-top:12px">${g.closed ? `<button class="small ghost" data-close-goal="${g.id}" data-reopen="1">Вернуть цель</button>` : `<button class="small" data-dep="${g.id}">+ Пополнить</button><button class="small ghost" data-dep="${g.id}" data-sign="-">− Снять</button><button class="small ghost" data-close-goal="${g.id}">Закрыть</button>`}</div>
   </div>`;
 
 /* ---------- Договоры ---------- */
@@ -525,6 +532,20 @@ function ctLeft(min) {
   const t = h >= 1 ? `${h} ч${m ? ` ${m} мин` : ""}` : `${m} мин`;
   return min >= 0 ? `осталось ${t}` : `просрочено на ${t}`;
 }
+
+function goalPickerFields(goals) {
+  return `<label>Копилка для штрафов</label>
+    <select name="goal"><option value="">Выбрать…</option>${goals.map((g) => `<option value="${g.id}">${esc(g.title)}</option>`).join("")}<option value="new">Создать новую цель</option></select>
+    <div id="ngBox" hidden><label>Название новой цели</label><input name="ng_title" maxlength="200" placeholder="Например, «Отпуск»">
+      <label>Сколько нужно, ₸</label><input name="ng_target" type="number" min="1" inputmode="numeric" value="100000"></div>`;
+}
+function wireGoalPicker() {
+  const sel = $("select[name=goal]", $("#sheet"));
+  if (sel) sel.onchange = () => { $("#ngBox").hidden = sel.value !== "new"; };
+}
+const readDest = (f) => f.goal.value === "new"
+  ? { new_title: f.ng_title.value, new_target: Number(f.ng_target.value) || null }
+  : { goal_id: f.goal.value ? Number(f.goal.value) : null };
 
 function contractCard(c) {
   const pct = c.total_days ? Math.round((c.day_no * 100) / c.total_days) : 0;
@@ -549,11 +570,12 @@ function contractCard(c) {
     </div>
     ${c.fines_total ? `<div class="muted ct-paidline">Внесено в копилку ${money0(c.fines_paid)} из ${money0(c.fines_total)}</div>` : ""}
     <div class="ct-reward rw-${c.reward.state}">${CT_ICO.gift}<span>${c.reward.text ? `Награда: ${esc(c.reward.text)}` : "Награда не задана"}</span><b>${CT_REWARD[c.reward.state]}</b></div>
+    ${c.state === "active" || c.state === "upcoming" || unpaid.length ? `<div class="ct-dest"><span class="muted">Штрафы идут в</span> <b>${c.goal ? `«${esc(c.goal)}»` : "не выбрано"}</b><button class="small ghost" data-ct-goal="${c.id}">${c.goal ? "Изменить" : "Выбрать"}</button></div>` : ""}
     ${unpaid.map((b) => `
       <div class="ct-debt ${b.pay_left_min < 0 ? "late" : ""}">
         <div class="row"><span class="ct-ic">${CT_ICO.coin}</span>
           <div class="grow"><b>Штраф ${money0(b.amount)}</b> · срыв №${b.n}${b.hidden ? " (скрытый)" : ""}
-            <div class="muted">${CT_ICO.clock.replace("<svg", '<svg class="mini"')} ${ctLeft(b.pay_left_min)} · в «${esc(c.goal)}»</div></div></div>
+            <div class="muted">${CT_ICO.clock.replace("<svg", '<svg class="mini"')} ${ctLeft(b.pay_left_min)} · ${c.goal ? `в «${esc(c.goal)}»` : "копилка не выбрана"}</div></div></div>
         <div class="row" style="margin-top:10px"><button class="small" data-ct-pay="${c.id}:${b.id}">Отметить оплаченным</button>
           ${c.role === "controller" && b.id === lastUnpaidId ? `<button class="small ghost" data-ct-cancel="${c.id}:${b.id}">Отменить срыв</button>` : ""}</div>
       </div>`).join("")}
@@ -563,7 +585,7 @@ function contractCard(c) {
       ${c.forbidden.length ? `<div class="ct-rt">Запрещено</div>${c.forbidden.map((x) => `<div class="ct-r no">${CT_ICO.ban}<span>${esc(x)}</span></div>`).join("")}` : ""}
       ${c.allowed.length ? `<div class="ct-rt">Можно</div>${c.allowed.map((x) => `<div class="ct-r yes">${CT_ICO.ok}<span>${esc(x)}</span></div>`).join("")}` : ""}
       ${c.rule ? `<div class="muted ct-rule">${esc(c.rule)}</div>` : ""}
-      <div class="muted ct-rule">Штраф за первый срыв ${money0(c.fine_start)}${c.fine_mult > 1 ? `, дальше ×${c.fine_mult} за каждый следующий` : ""}. Скрытый срыв (поймал контролёр) — ×${c.hidden_mult}. Оплата в течение ${c.pay_hours} ч, деньги идут в «${esc(c.goal)}».</div>
+      <div class="muted ct-rule">Штраф за первый срыв ${money0(c.fine_start)}${c.fine_mult > 1 ? `, дальше ×${c.fine_mult} за каждый следующий` : ""}. Скрытый срыв (поймал контролёр) — ×${c.hidden_mult}. Оплата в течение ${c.pay_hours} ч.</div>
     </div>
     ${c.breaches.length ? `<details class="ct-hist"><summary>История срывов · ${c.breaches.length}</summary>
       ${c.breaches.map((b) => `<div class="ct-h"><span>${fmtDate(b.day)}</span><span class="grow">№${b.n} · ${b.hidden ? `поймал(а) ${esc(b.by)}` : "сам(а) признался(лась)"}</span><b>${money0(b.amount)}</b><i class="${b.paid ? "ok" : "no"}">${b.paid ? "оплачен" : "долг"}</i></div>`).join("")}
@@ -593,9 +615,21 @@ async function renderContracts() {
   }));
   view.querySelectorAll("[data-ct-pay]").forEach((b) => (b.onclick = async () => {
     const [cid, bid] = b.dataset.ctPay.split(":");
-    if (!(await confirmAsk("Штраф оплачен? Сумма запишется в копилку"))) return;
+    const c = d.contracts.find((x) => x.id === Number(cid));
+    if (!c.goal_id) {   // копилку ещё не выбрали — выбираем вместе с оплатой
+      openSheet(`<h3>Куда внести штраф</h3><div class="muted">Выбери копилку, сумма запишется в неё. Запомним её для этого договора.</div>${goalPickerFields(d.goals)}`,
+        async (f) => { await api(`/api/contracts/${cid}/breaches/${bid}/pay`, { method: "POST", json: readDest(f) }); });
+      wireGoalPicker();
+      return;
+    }
+    if (!(await confirmAsk(`Штраф оплачен? Сумма запишется в «${c.goal}»`))) return;
     try { await api(`/api/contracts/${cid}/breaches/${bid}/pay`, { method: "POST" }); } catch { return; }
     success(); toast("Записано в копилку"); reload();
+  }));
+  view.querySelectorAll("[data-ct-goal]").forEach((b) => (b.onclick = () => {
+    openSheet(`<h3>Куда идут штрафы</h3><div class="muted">Все оплаченные штрафы по этому договору пойдут в выбранную копилку.</div>${goalPickerFields(d.goals)}`,
+      async (f) => { await api(`/api/contracts/${b.dataset.ctGoal}/goal`, { method: "POST", json: readDest(f) }); });
+    wireGoalPicker();
   }));
   view.querySelectorAll("[data-ct-cancel]").forEach((b) => (b.onclick = async () => {
     const [cid, bid] = b.dataset.ctCancel.split(":");
@@ -625,7 +659,7 @@ async function renderContracts() {
         <div class="grow"><label>Рост за срыв</label><select name="fine_mult"><option value="2" selected>×2</option><option value="3">×3</option><option value="1">не растёт</option></select></div></div>
       <label>Награда за победу</label><input name="reward" maxlength="200" placeholder="Ужин в ресторане">
       <label>Куда идут штрафы</label>
-      <select name="goal"><option value="">Выбрать копилку автоматически</option>${d.goals.map((g) => `<option value="${g.id}">${esc(g.title)}</option>`).join("")}</select>`,
+      <select name="goal"><option value="">Выберем позже</option>${d.goals.map((g) => `<option value="${g.id}">${esc(g.title)}</option>`).join("")}</select>`,
       async (f) => {
         if (f.end.value < f.start.value) { toast("Конец раньше начала"); throw new Error("dates"); }
         await api("/api/contracts", { method: "POST", json: {

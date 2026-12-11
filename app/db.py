@@ -88,6 +88,7 @@ class Goal(Base):
     emoji: Mapped[str] = mapped_column(String(16), default="💰")
     target: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # цель закрыта (уже достигли / не актуальна)
 
 
 class Deposit(Base):

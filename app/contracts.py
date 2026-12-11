@@ -26,7 +26,6 @@ router = APIRouter(prefix="/api/contracts")
 cron_router = APIRouter()
 
 BIG = 1_000_000_000
-FALLBACK_GOAL = "Штрафы по договорам"
 CHEER_DAYS = (7, 14, 30, 60, 90, 100, 180, 365)   # круглые серии, на которых Кулик радуется
 
 
@@ -69,28 +68,31 @@ def clean_days(c: Contract, br: list[ContractBreach], d: date) -> int:
 
 
 async def peek_goal(s: AsyncSession, c: Contract) -> Goal | None:
-    """Куда пойдут штрафы (без создания): выбранная цель → единственная → со словом «штраф» → «копилка»."""
-    if c.goal_id:
-        g = await s.get(Goal, c.goal_id)
-        if g and g.couple_id == c.couple_id:
-            return g
-    goals = (await s.execute(select(Goal).where(Goal.couple_id == c.couple_id).order_by(Goal.id))).scalars().all()
-    if len(goals) == 1:
-        return goals[0]
-    for word in ("штраф", "копилк"):
-        for g in goals:
-            if word in g.title.lower():
-                return g
+    """Куда идут штрафы: только та цель, которую выбрали сами (и она не закрыта). Сами ничего не угадываем."""
+    if not c.goal_id:
+        return None
+    g = await s.get(Goal, c.goal_id)
+    if g and g.couple_id == c.couple_id and not g.closed_at:
+        return g
     return None
 
 
-async def goal_for_payment(s: AsyncSession, c: Contract) -> Goal:
-    g = await peek_goal(s, c)
-    if g:
-        return g
-    g = Goal(couple_id=c.couple_id, title=FALLBACK_GOAL, target=100_000, emoji="")
-    s.add(g)
-    await s.commit()
+async def resolve_destination(s: AsyncSession, c: Contract, user: User, goal_id: int | None, new_title: str | None,
+                              new_target: int | None) -> Goal:
+    """Выбранная цель или новая, созданная прямо здесь. Запоминаем её в договоре."""
+    if new_title and new_title.strip():
+        g = Goal(couple_id=c.couple_id, title=new_title.strip()[:200], target=new_target or 100_000, emoji="")
+        s.add(g)
+        await s.flush()
+    elif goal_id:
+        g = await s.get(Goal, goal_id)
+        if not g or g.couple_id != c.couple_id:
+            raise HTTPException(400, "Такой цели в копилке нет")
+        if g.closed_at:
+            raise HTTPException(400, "Эта цель закрыта, выбери другую")
+    else:
+        raise HTTPException(400, "Выбери, в какую копилку пойдут штрафы")
+    c.goal_id = g.id
     return g
 
 
@@ -126,7 +128,7 @@ async def contract_out(s: AsyncSession, c: Contract, user: User, names: dict) ->
         "fine_start": c.fine_start, "fine_mult": c.fine_mult, "hidden_mult": c.hidden_mult, "pay_hours": c.pay_hours,
         "fines_total": fines, "fines_paid": paid, "fines_unpaid": fines - paid,
         "reward": {"text": c.reward, "state": reward},
-        "goal": goal.title if goal else f"{FALLBACK_GOAL} (создастся при первой оплате)",
+        "goal": goal.title if goal else None, "goal_id": goal.id if goal else None,
         "next_fine": {"self": fine_for(c, n_next, False), "caught": fine_for(c, n_next, True)},
         "can_breach": active and role == "participant",
         "can_catch": active and role == "controller",
@@ -148,6 +150,12 @@ class ContractIn(BaseModel):
     fine_mult: int = Field(2, ge=1, le=10)
     reward: str = Field("", max_length=200)
     goal_id: int | None = None
+
+
+class DestIn(BaseModel):
+    goal_id: int | None = None
+    new_title: str | None = Field(None, max_length=200)
+    new_target: int | None = Field(None, gt=0, le=BIG)
 
 
 async def couple_users(s: AsyncSession, couple_id: int) -> dict[int, User]:
@@ -172,7 +180,8 @@ async def contracts_list(user: User = Depends(paired_user), s: AsyncSession = De
     out = [await contract_out(s, c, user, names) for c in rows]
     order = {"active": 0, "upcoming": 1, "failed": 2, "done": 2}
     out.sort(key=lambda x: order[x["state"]])
-    goals = (await s.execute(select(Goal).where(Goal.couple_id == user.couple_id).order_by(Goal.id))).scalars().all()
+    goals = (await s.execute(select(Goal).where(Goal.couple_id == user.couple_id, Goal.closed_at.is_(None))
+                            .order_by(Goal.id))).scalars().all()
     return {"contracts": out, "goals": [{"id": g.id, "title": g.title} for g in goals],
             "me": {"id": user.id, "name": user.name},
             "members": [{"id": i, "name": u.name} for i, u in users.items()]}
@@ -193,8 +202,8 @@ async def contracts_create(body: ContractIn, user: User = Depends(paired_user), 
     controller = next(i for i in users if i != body.participant_id)
     if body.goal_id is not None:
         g = await s.get(Goal, body.goal_id)
-        if not g or g.couple_id != user.couple_id:
-            raise HTTPException(400, "Такой цели в копилке нет")
+        if not g or g.couple_id != user.couple_id or g.closed_at:
+            raise HTTPException(400, "Такой открытой цели в копилке нет")
     c = Contract(couple_id=user.couple_id, title=title, participant_id=body.participant_id, controller_id=controller,
                  created_by=user.id, start_date=body.start, end_date=body.end, forbidden=body.forbidden.strip(),
                  allowed=body.allowed.strip(), rule=body.rule.strip(), fine_start=body.fine_start,
@@ -264,15 +273,35 @@ async def contracts_breach(cid: int, user: User = Depends(paired_user), s: Async
     return {"contract": await contract_out(s, c, user, names), "amount": amount, "hidden": hidden}
 
 
+@router.post("/{cid}/goal")
+async def contracts_set_goal(cid: int, body: DestIn, user: User = Depends(paired_user),
+                             s: AsyncSession = Depends(get_session)):
+    """Выбрать (или поменять) копилку, куда идут штрафы по договору."""
+    c = await get_contract(s, cid, user)
+    g = await resolve_destination(s, c, user, body.goal_id, body.new_title, body.new_target)
+    await s.commit()
+    users = await couple_users(s, c.couple_id)
+    other = next((u for i, u in users.items() if i != user.id), None)
+    if other:
+        await notify(other.id, f"{user.name} выбрал(а), куда идут штрафы по договору «{c.title}»: «{g.title}».",
+                     button="Открыть договор", tab="contracts")
+    names = {i: u.name for i, u in users.items()}
+    return {"contract": await contract_out(s, c, user, names)}
+
+
 @router.post("/{cid}/breaches/{bid}/pay")
-async def contracts_pay(cid: int, bid: int, user: User = Depends(paired_user), s: AsyncSession = Depends(get_session)):
+async def contracts_pay(cid: int, bid: int, body: DestIn | None = None, user: User = Depends(paired_user),
+                        s: AsyncSession = Depends(get_session)):
     c = await get_contract(s, cid, user)
     b = await s.get(ContractBreach, bid)
     if not b or b.contract_id != c.id:
         raise HTTPException(404, "Срыв не найден")
     if b.paid_at:
         raise HTTPException(409, "Уже оплачено")
-    g = await goal_for_payment(s, c)
+    g = await peek_goal(s, c)
+    if not g:   # копилка ещё не выбрана (или цель закрыли) — выбираем сейчас, вместе с оплатой
+        body = body or DestIn()
+        g = await resolve_destination(s, c, user, body.goal_id, body.new_title, body.new_target)
     b.paid_at = utcnow()
     s.add(Deposit(goal_id=g.id, user_id=c.participant_id, amount=b.amount, note=f"штраф: {c.title}"))
     await s.commit()
@@ -331,7 +360,7 @@ def summary_text(c: Contract, br: list[ContractBreach], goal_title: str, names: 
     paid = sum(b.amount for b in br if b.paid_at)
     unpaid = sum(b.amount for b in br if not b.paid_at)
     text = (f"Договор «{c.title}» завершён: срывов {len(br)}.\n"
-            f"Штрафов на {money(sum(b.amount for b in br))}, в копилку «{goal_title}» внесено {money(paid)}.")
+            f"Штрафов на {money(sum(b.amount for b in br))}, в копилку{f' «{goal_title}»' if goal_title else ''} внесено {money(paid)}.")
     if unpaid:
         text += f"\nЕщё не оплачено: {money(unpaid)}."
     if c.reward:
@@ -357,7 +386,7 @@ async def tick(couple_id: int | None = None) -> dict:
                     c.closed_at = now
                     await s.commit()                     # сначала помечаем, потом шлём: повторов не будет
                     goal = await peek_goal(s, c)
-                    text = summary_text(c, br, goal.title if goal else FALLBACK_GOAL, names)
+                    text = summary_text(c, br, goal.title if goal else "", names)
                     for uid in (c.participant_id, c.controller_id):
                         await notify(uid, text, button="Открыть договор", tab="contracts")
                     sent["summaries"] += 1
