@@ -440,7 +440,7 @@ async def goal_out(s: AsyncSession, g: Goal, names: dict) -> dict:
         "id": g.id, "title": g.title, "emoji": g.emoji, "target": g.target, "total": total,
         "percent": min(100, round(total * 100 / g.target)) if g.target else 0,
         "by_user": by_user,
-        "history": [{"who": names.get(d.user_id, "?"), "amount": d.amount,
+        "history": [{"who": names.get(d.user_id, "?"), "amount": d.amount, "note": d.note or "",
                      "at": d.created_at.isoformat() if d.created_at else None} for d in deps[:10]],
     }
 

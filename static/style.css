@@ -963,3 +963,52 @@ body::before { content: ""; position: fixed; left: 0; right: 0; top: 0; bottom: 
 @keyframes ltPop { from { transform: scale(.4) rotate(-12deg); opacity: 0; } }
 .lt-big { font-size: 30px; font-weight: 800; margin: 2px 0 4px; color: #E0457A; }
 .lt-text { font-size: 17px; font-weight: 700; margin: 0 0 6px; }
+
+/* ===== Договоры ===== */
+.ct { padding: 16px; }
+.ct-title { font-weight: 800; font-size: 17px; line-height: 1.25; flex: 1; }
+.ct-state { font-size: 11px; font-weight: 800; letter-spacing: .3px; text-transform: uppercase; padding: 4px 9px; border-radius: 20px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.ct-done .ct-state { background: rgba(47,182,124,.15); color: var(--ok); }
+.ct-failed .ct-state { background: rgba(229,72,77,.12); color: #d23b40; }
+.ct-upcoming .ct-state { background: rgba(120,120,160,.14); color: #6b6b8c; }
+.ct-who { margin: 4px 0 12px; }
+.ct-who b { color: var(--text); }
+.ct-days { font-weight: 800; }
+.ct-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 12px; }
+.ct-grid > div { background: var(--bg); border-radius: 14px; padding: 10px 8px; text-align: center; }
+.ct-grid b { display: block; font-size: 19px; font-weight: 800; line-height: 1.1; }
+.ct-grid span { display: block; font-size: 11px; font-weight: 700; color: var(--hint); margin-top: 3px; line-height: 1.2; }
+.ct-grid .bad b { color: #d23b40; }
+.ct-reward { display: flex; align-items: center; gap: 9px; padding: 10px 12px; border-radius: 14px; background: rgba(255,154,107,.16); font-weight: 700; font-size: 14px; }
+.ct-reward svg { width: 22px; height: 22px; flex: none; color: #e98a3a; }
+.ct-reward span { flex: 1; }
+.ct-reward b { font-size: 12px; text-transform: uppercase; letter-spacing: .3px; color: #c46a1d; }
+.ct-reward.rw-burned { background: rgba(150,130,135,.14); }
+.ct-reward.rw-burned svg, .ct-reward.rw-burned b { color: #8d7d82; }
+.ct-reward.rw-burned span { text-decoration: line-through; text-decoration-thickness: 1.5px; opacity: .7; }
+.ct-reward.rw-earned { background: rgba(47,182,124,.15); }
+.ct-reward.rw-earned svg, .ct-reward.rw-earned b { color: var(--ok); }
+.ct-debt { margin-top: 10px; padding: 12px; border-radius: 14px; background: rgba(229,72,77,.08); border: 1.5px solid rgba(229,72,77,.22); }
+.ct-debt.late { background: rgba(229,72,77,.14); border-color: rgba(229,72,77,.5); }
+.ct-debt .ct-ic { width: 34px; height: 34px; border-radius: 12px; background: rgba(229,72,77,.14); color: #d23b40; display: grid; place-items: center; flex: none; }
+.ct-debt .ct-ic svg { width: 20px; height: 20px; }
+.ct-debt .mini { width: 13px; height: 13px; vertical-align: -2px; }
+.ct-rules { margin: 14px 0 4px; }
+.ct-rt { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; color: var(--hint); margin: 10px 0 4px; }
+.ct-r { display: flex; align-items: flex-start; gap: 8px; padding: 3px 0; font-size: 14px; font-weight: 600; }
+.ct-r svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.ct-r.no svg { color: #d23b40; }
+.ct-r.yes svg { color: var(--ok); }
+.ct-rule { margin-top: 8px; line-height: 1.35; }
+.ct-btn { width: 100%; margin-top: 12px; padding: 13px; font-size: 15px; }
+.ct-btn.bad { background: linear-gradient(135deg, #ef5c6a, #d23b40); box-shadow: 0 6px 16px rgba(210,59,64,.25); }
+.ct-hist { margin-top: 12px; border-top: 1px solid rgba(150,120,130,.18); padding-top: 8px; }
+.ct-hist summary { font-weight: 800; font-size: 13px; color: var(--hint); cursor: pointer; padding: 4px 0; }
+.ct-h { display: flex; align-items: center; gap: 8px; padding: 7px 0; font-size: 13px; font-weight: 600; border-bottom: 1px dashed rgba(150,120,130,.18); }
+.ct-h:last-child { border-bottom: 0; }
+.ct-h i { font-style: normal; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 10px; }
+.ct-h i.ok { background: rgba(47,182,124,.15); color: var(--ok); }
+.ct-h i.no { background: rgba(229,72,77,.12); color: #d23b40; }
+.goal-note { margin-top: 4px; font-size: 12px; }
+.goal-note span { color: var(--ok); font-weight: 800; }
+.ct-paidline { margin: -4px 0 10px; text-align: center; }

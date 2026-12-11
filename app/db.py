@@ -97,6 +97,7 @@ class Deposit(Base):
     user_id: Mapped[int] = mapped_column(BigInteger)
     amount: Mapped[int] = mapped_column(Integer)  # может быть отрицательным — «сняли»
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    note: Mapped[str | None] = mapped_column(String(200), nullable=True)  # например «штраф: <договор>»
 
 
 class BucketItem(Base):
@@ -168,6 +169,44 @@ class PetUnlock(Base):
     pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"), index=True)
     item_id: Mapped[str] = mapped_column(String(32))
     created_at: Mapped[datetime | None] = mapped_column(DateTime, server_default=func.now(), nullable=True)
+
+
+class Contract(Base):
+    """Договор-челлендж: участник воздерживается от чего-то, контролёр следит, за срывы — штраф в копилку"""
+    __tablename__ = "contracts"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    couple_id: Mapped[int] = mapped_column(ForeignKey("couples.id"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    participant_id: Mapped[int] = mapped_column(BigInteger)
+    controller_id: Mapped[int] = mapped_column(BigInteger)
+    created_by: Mapped[int] = mapped_column(BigInteger)
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)
+    forbidden: Mapped[str] = mapped_column(Text, default="")      # по пункту на строку
+    allowed: Mapped[str] = mapped_column(Text, default="")
+    rule: Mapped[str] = mapped_column(String(300), default="")    # что считается срывом
+    fine_start: Mapped[int] = mapped_column(Integer, default=5000)
+    fine_mult: Mapped[int] = mapped_column(Integer, default=2)    # во сколько раз растёт штраф с каждым срывом
+    hidden_mult: Mapped[int] = mapped_column(Integer, default=2)  # скрытый срыв (поймал контролёр) = штраф ×2
+    pay_hours: Mapped[int] = mapped_column(Integer, default=24)   # сколько часов даётся на оплату
+    reward: Mapped[str] = mapped_column(String(200), default="")
+    goal_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # цель в копилке, куда идут штрафы
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # когда подвели итог
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class ContractBreach(Base):
+    __tablename__ = "contract_breaches"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    contract_id: Mapped[int] = mapped_column(ForeignKey("contracts.id", ondelete="CASCADE"), index=True)
+    n: Mapped[int] = mapped_column(Integer)                       # какой по счёту срыв
+    day: Mapped[date] = mapped_column(Date)                       # день срыва по местному времени
+    at: Mapped[datetime] = mapped_column(DateTime)                # UTC
+    by_user: Mapped[int] = mapped_column(BigInteger)              # кто записал
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False)  # True — поймал контролёр
+    amount: Mapped[int] = mapped_column(Integer)
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class SentLog(Base):
