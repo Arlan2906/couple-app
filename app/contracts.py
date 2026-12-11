@@ -208,6 +208,28 @@ async def contracts_create(body: ContractIn, user: User = Depends(paired_user), 
     return {"id": c.id}
 
 
+@router.post("/first")
+async def contracts_first(user: User = Depends(paired_user), s: AsyncSession = Depends(get_session)):
+    """Первый договор «Без газировки до Рамадана»: участник — тот, кто нажал, контролёр — второй."""
+    users = await couple_users(s, user.couple_id)
+    if len(users) < 2:
+        raise HTTPException(409, "Нужны оба в паре")
+    exists = (await s.execute(select(Contract).where(Contract.couple_id == user.couple_id,
+                                                     Contract.title == FIRST_TITLE))).scalars().first()
+    if exists:
+        return {"id": exists.id, "existed": True}
+    controller = next(i for i in users if i != user.id)
+    c = first_contract(user.couple_id, user.id, controller)
+    s.add(c)
+    if not await s.get(SentLog, FIRST_KEY):
+        s.add(SentLog(key=FIRST_KEY))     # дальше автосоздание при запуске не нужно
+    await s.commit()
+    await notify(controller, f"{user.name} заключил(а) договор «{c.title}». Ты контролёр: следишь, ловишь на срывах и "
+                             f"отмечаешь оплату штрафов. Срок: {c.start_date:%d.%m.%Y} — {c.end_date:%d.%m.%Y}.",
+                 button="Открыть договор", tab="contracts")
+    return {"id": c.id}
+
+
 @router.post("/{cid}/breach")
 async def contracts_breach(cid: int, user: User = Depends(paired_user), s: AsyncSession = Depends(get_session)):
     c = await get_contract(s, cid, user)
@@ -389,6 +411,19 @@ async def pet_hint(s: AsyncSession, couple_id: int) -> tuple[str, str] | None:
 
 # -------------------------------------------------- первый договор
 FIRST_KEY = "seed:contract:soda:v1"
+FIRST_TITLE = "Без газировки до Рамадана"
+
+
+def first_contract(couple_id: int, participant_id: int, controller_id: int) -> Contract:
+    return Contract(
+        couple_id=couple_id, title=FIRST_TITLE, participant_id=participant_id,
+        controller_id=controller_id, created_by=participant_id,
+        start_date=date(2026, 12, 11), end_date=date(2027, 2, 8),
+        forbidden="Любая газировка, включая Zero и энергетики\nСладкие чаи, в том числе холодные в бутылках\nЛимонады",
+        allowed="Вода\nГазированная вода без сахара и вкусов\nОбычный чай\nСахзам",
+        rule="Срыв — даже один глоток запрещённого напитка",
+        fine_start=5000, fine_mult=2, hidden_mult=2, pay_hours=24,
+        reward="Ужин в «Жижиг Галнаш»")
 
 
 async def seed_first() -> None:
@@ -411,20 +446,12 @@ async def seed_first() -> None:
                     continue
                 other = next(m for m in members if m.id != arlan.id)
                 exists = (await s.execute(select(Contract).where(Contract.couple_id == couple_id,
-                                                                 Contract.title == "Без газировки до Рамадана"))).first()
+                                                                 Contract.title == FIRST_TITLE))).first()
                 if exists:
                     done = True
                     continue
                 done = True
-                s.add(Contract(
-                    couple_id=couple_id, title="Без газировки до Рамадана", participant_id=arlan.id,
-                    controller_id=other.id, created_by=arlan.id,
-                    start_date=date(2026, 12, 11), end_date=date(2027, 2, 8),
-                    forbidden="Любая газировка, включая Zero и энергетики\nСладкие чаи, в том числе холодные в бутылках\nЛимонады",
-                    allowed="Вода\nГазированная вода без сахара и вкусов\nОбычный чай\nСахзам",
-                    rule="Срыв — даже один глоток запрещённого напитка",
-                    fine_start=5000, fine_mult=2, hidden_mult=2, pay_hours=24,
-                    reward="Ужин в «Жижиг Галнаш»"))
+                s.add(first_contract(couple_id, arlan.id, other.id))
             if done:                      # метку ставим, только если договор есть: иначе попробуем при следующем запуске
                 s.add(SentLog(key=FIRST_KEY))
             await s.commit()
