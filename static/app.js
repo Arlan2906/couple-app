@@ -574,7 +574,16 @@ function contractCard(c) {
 async function renderContracts() {
   const d = await api("/api/contracts");
   view.innerHTML = d.contracts.length ? `<h2>Договоры <small>${d.contracts.filter((c) => c.state === "active").length} идёт</small></h2>${d.contracts.map(contractCard).join("")}`
-    : `<div class="empty">Договор — это челлендж на двоих: что-то не делаем до даты, за срыв платим штраф в копилку, за победу — награда. Нажми «+», чтобы заключить первый.</div>`;
+    : `<div class="empty">Договор — это челлендж на двоих: что-то не делаем до даты, за срыв платим штраф в копилку, за победу — награда.</div>
+       <div class="card ct-first"><div class="ct-title">Без газировки до Рамадана</div>
+         <div class="muted" style="margin:4px 0 12px">11 дек 2026 — 8 фев 2027. Газировка, сладкие чаи и лимонады под запретом, штрафы 5 000 ₸ и дальше ×2, награда — ужин в «Жижиг Галнаш».</div>
+         <button class="ct-btn" id="ctFirst">Заключить этот договор</button>
+         <div class="muted" style="margin-top:8px">Участником станешь ты, контролёром — второй из пары. Или нажми «+», чтобы составить свой.</div></div>`;
+  $("#ctFirst")?.addEventListener("click", async () => {
+    if (!(await confirmAsk(`Заключить договор? Участник — ${d.me.name} (штрафы платит ${d.me.name}), контролёр — второй из пары`))) return;
+    try { await api("/api/contracts/first", { method: "POST" }); } catch { return; }
+    success(); render();
+  });
   const reload = () => render();
   view.querySelectorAll("[data-ct-breach]").forEach((b) => (b.onclick = async () => {
     const caught = !!b.dataset.caught, amt = money(Number(b.dataset.amount));
