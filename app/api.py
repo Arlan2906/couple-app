@@ -437,7 +437,7 @@ async def goal_out(s: AsyncSession, g: Goal, names: dict) -> dict:
     for d in deps:
         by_user[names.get(d.user_id, "?")] = by_user.get(names.get(d.user_id, "?"), 0) + d.amount
     return {
-        "id": g.id, "title": g.title, "emoji": g.emoji, "target": g.target, "total": total,
+        "id": g.id, "title": g.title, "emoji": g.emoji, "target": g.target, "total": total, "closed": bool(g.closed_at),
         "percent": min(100, round(total * 100 / g.target)) if g.target else 0,
         "by_user": by_user,
         "history": [{"who": names.get(d.user_id, "?"), "amount": d.amount, "note": d.note or "",
@@ -474,6 +474,8 @@ async def goals_deposit(gid: int, body: DepositIn, user: User = Depends(paired_u
     if body.amount == 0:
         raise HTTPException(400, "Сумма не может быть 0")
     g = await get_goal(s, gid, user)
+    if g.closed_at:
+        raise HTTPException(409, "Цель закрыта")
     before = (await s.execute(select(func.coalesce(func.sum(Deposit.amount), 0)).where(Deposit.goal_id == g.id))).scalar()
     s.add(Deposit(goal_id=g.id, user_id=user.id, amount=body.amount))
     await s.commit()
@@ -489,6 +491,16 @@ async def goals_deposit(gid: int, body: DepositIn, user: User = Depends(paired_u
         await award(s, user.couple_id, "deposit")
     await ping_partner(s, user, text)
     return {"total": after}
+
+
+@router.post("/goals/{gid}/close")
+async def goals_close(gid: int, reopen: bool = False, user: User = Depends(paired_user), s: AsyncSession = Depends(get_session)):
+    """Закрыть цель (она уходит в «Закрытые», история остаётся) или вернуть её обратно."""
+    g = await get_goal(s, gid, user)
+    g.closed_at = None if reopen else datetime.utcnow()
+    await s.commit()
+    await ping_partner(s, user, f"{user.name} {'вернул(а) цель' if reopen else 'закрыл(а) цель'} «{g.title}»")
+    return {"ok": True}
 
 
 @router.delete("/goals/{gid}")

@@ -1017,3 +1017,7 @@ body::before { content: ""; position: fixed; left: 0; right: 0; top: 0; bottom: 
 @keyframes nyFall { from { transform: translate(0, 0); opacity: 0; } 10% { opacity: .95; } to { transform: translate(-6px, var(--ny-h, 230px)); opacity: .2; } }
 
 .dog .wtw { animation: scTw 2.2s ease-in-out infinite; }
+.ct-dest { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; flex-wrap: wrap; }
+.ct-dest b { flex: 1; min-width: 0; }
+.goals-closed { margin-top: 16px; }
+.goals-closed .card { opacity: .8; }
