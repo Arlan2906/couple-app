@@ -1341,7 +1341,7 @@ function petRoomSvg(p, mode, spot) {
     : E ? { w1: "#F6CDB8", w2: "#E9AE98", st: .2, wn: "#EDBBA6", wl: "#DC9A84", bb: "#FBE6DA", f1: "#CB8F5C", f2: "#A66D44", pl: "rgba(90,45,20,.24)", rug: "#F0A9B9", rugB: "#E27E9A" }
     : { w1: "#FFEDE3", w2: "#F8D2C0", st: .3, wn: "#F8DCCB", wl: "#EBBBA5", bb: "#FFF7F0", f1: "#DDAA74", f2: "#BC8452", pl: "rgba(110,60,25,.22)", rug: "#F7C0CC", rugB: "#EE8FA8" };
   const wk = p.weather?.kind, grey = ["snow", "rain", "storm", "fog", "cloud"].includes(wk);
-  const sky = N ? (grey ? ["#1E2340", "#3A3F66"] : ["#121A4A", "#343C86"]) : E ? (grey ? ["#8C86A8", "#C9A79E"] : ["#7A78C6", "#FFB48E"]) : grey ? (wk === "cloud" ? ["#A9C3DE", "#E3ECF5"] : ["#AEB8C8", "#DCE2EA"]) : ["#86C7FF", "#E2F5FF"];
+  const sky = N ? (grey ? ["#1E2340", "#3A3F66"] : ["#121A4A", "#343C86"]) : E ? (grey ? ["#8C86A8", "#C9A79E"] : ["#7A78C6", "#FFB48E"]) : grey ? (wk === "cloud" ? ["#A9C3DE", "#E3ECF5"] : ["#AEB8C8", "#DCE2EA"]) : newYearOn() ? ["#A9C2DE", "#EAF3FA"] : ["#86C7FF", "#E2F5FF"];
   const win = `
     <rect x="266" y="84" width="96" height="98" rx="5" fill="#FBF3EA" stroke="#D9C2AE" stroke-width="1.4"/>
     <rect x="272" y="90" width="84" height="86" rx="2" fill="url(#pr-sky)"/>
@@ -1349,7 +1349,7 @@ function petRoomSvg(p, mode, spot) {
            <g transform="translate(334 110)" opacity="${grey ? 0 : 1}"><circle r="16" fill="#FFF3C4" opacity=".14"/><path d="M0 -8A8 8 0 1 0 8 3.4A6.4 6.4 0 1 1 0 -8Z" fill="#FFF3C4"/></g>`
       : E ? `<circle cx="300" cy="160" r="20" fill="#FFE1A0" opacity=".35"/><circle cx="300" cy="160" r="11" fill="#FFD27A"/>`
       : grey ? "" : `<circle cx="336" cy="108" r="8" fill="#FFE27A"/><g class="cloud-slow"><ellipse cx="296" cy="116" rx="13" ry="5" fill="#fff"/><ellipse cx="306" cy="111" rx="8" ry="5.4" fill="#fff"/></g>`}
-    <path d="M272,176 L282,158 L292,166 L304,150 L318,166 L330,156 L344,168 L356,160 V176Z" fill="${N ? "#1B2152" : E ? "#B07AA0" : "#9ED08C"}"/>
+    <path d="M272,176 L282,158 L292,166 L304,150 L318,166 L330,156 L344,168 L356,160 V176Z" fill="${newYearOn() ? (N ? "#8A9CC4" : "#F4F7FB") : N ? "#1B2152" : E ? "#B07AA0" : "#9ED08C"}"/>
     ${wk === "snow" ? `<path d="M272,176 L282,158 L292,166 L304,150 L318,166 L330,156 L344,168 L356,160 V176Z" fill="#F4F7FB"/>` : ""}
     ${N ? `<g fill="#FFD98A">${[[286, 168], [298, 162], [318, 170], [334, 164], [348, 170]].map(([x, y]) => `<rect x="${x}" y="${y}" width="2.4" height="2.4"/>`).join("")}</g>` : ""}
     <path d="M276,172 L304,94" stroke="#fff" stroke-opacity=".12" stroke-width="10"/>
