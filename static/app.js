@@ -933,7 +933,7 @@ function houseHtml(p) {
   const hr = new Date().getHours();
   const art = SCENE.render(room.id, {
     has: (id) => items.some((i) => i.id === id && i.unlocked),
-    frames: h.frames, photo: photoUrl, night: hr < 7 || hr >= 20, festive: !!state.me.couple?.milestone,
+    frames: h.frames, photo: photoUrl, night: hr < 7 || hr >= 20, festive: !!state.me.couple?.milestone, newyear: newYearOn(),
   });
   return `
     <h2>Дом <small>${got} из ${total}</small></h2>
@@ -1058,6 +1058,11 @@ function headWear(id) {
     case "crown": return `<g class="wear"><path d="M76 30 L80 6 L91 20 L100 2 L109 20 L120 6 L124 30Z" fill="#FFD25A" stroke="#C99416" stroke-width="1.6" stroke-linejoin="round"/>
       <rect x="75" y="26" width="50" height="8" rx="2" fill="#F2B83A" stroke="#C99416" stroke-width="1.2"/><circle cx="100" cy="30" r="2.6" fill="#E2483D"/><circle cx="86" cy="30" r="2" fill="#4EA6E0"/><circle cx="114" cy="30" r="2" fill="#4EA6E0"/>
       <circle cx="80" cy="6" r="2.2" fill="#FFF3C4"/><circle cx="100" cy="2" r="2.4" fill="#FFF3C4"/><circle cx="120" cy="6" r="2.2" fill="#FFF3C4"/></g>`;
+    case "antlers": return `<g class="wear">${[-1, 1].map((d) => `<g transform="translate(${100 + d * 17} 33) scale(${d * .68} .68)"><path d="M0 0 C -2 -12 -4 -20 -2 -30 M-2 -18 C -8 -20 -12 -24 -13 -30 M-3 -26 C 1 -30 3 -33 3 -37" stroke="#8A5A3C" stroke-width="4.2" fill="none" stroke-linecap="round"/><path d="M0 0 C -2 -12 -4 -20 -2 -30" stroke="#B07A4E" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".7"/><circle cx="-13" cy="-31" r="2.4" fill="#E8495E"/><circle cx="3" cy="-38" r="2.4" fill="#FFD25A"/></g>`).join("")}
+      <path d="M84 32 Q100 38 116 32" stroke="#E8495E" stroke-width="3.4" fill="none" stroke-linecap="round"/></g>`;
+    case "elf": return `<g class="wear"><path d="M72 34 C 74 14, 98 0, 138 -2 C 128 8, 126 22, 128 34Z" fill="#2E9E5B"/><path d="M82 18 C 96 8, 112 4, 128 2" stroke="#fff" stroke-opacity=".25" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <rect x="66" y="26" width="68" height="11" rx="5.5" fill="#D9343F"/>${[74, 86, 98, 110, 122].map((x) => `<circle cx="${x}" cy="31.5" r="2.2" fill="#FFF8F0"/>`).join("")}
+      <circle cx="140" cy="-2" r="5.6" fill="#FFD25A" stroke="#C99416" stroke-width="1.2"/><path d="M137 -1 h6" stroke="#C99416" stroke-width="1.2"/></g>`;
     case "party": return `<g class="wear"><path d="M84 30 L102 -10 L118 30Z" fill="#7FC8F8"/><path d="M90 16 L111 16 M86 24 L116 24 M95 6 L107 6" stroke="#FF8FB0" stroke-width="4"/>
       <circle cx="102" cy="-11" r="5" fill="#FFD25A"/><path d="M84 30 Q100 36 118 30" stroke="#fff" stroke-width="2" fill="none"/></g>`;
     default: return "";
@@ -1070,6 +1075,12 @@ function neckWear(id) {
     case "scarf": return `<g class="wear"><path d="M68 112 Q100 136 132 112 L134 124 Q100 150 66 124Z" fill="#E24A5E"/><path d="M71 117 Q100 140 129 117" stroke="#fff" stroke-width="2.2" fill="none" opacity=".8"/>
       <path d="M112 130 l10 -2 l6 34 l-10 2Z" fill="#E24A5E"/><path d="M114 140 l9 -1.6 M116 150 l9 -1.6" stroke="#fff" stroke-width="2" opacity=".8"/><path d="M118 164 v5 M121 163.6 v5 M124 163 v5 M127 162.4 v5" stroke="#E24A5E" stroke-width="1.6" stroke-linecap="round"/></g>`;
     case "bow": return `<g class="wear" transform="translate(100 130)"><path d="M0 0 L-16 -9 Q-20 0 -16 9Z M0 0 L16 -9 Q20 0 16 9Z" fill="#E24A5E"/><path d="M-13 -5 l3 2 M13 -5 l-3 2" stroke="#fff" stroke-width="1.4" opacity=".7"/><rect x="-4" y="-5" width="8" height="10" rx="3" fill="#C2334A"/></g>`;
+    case "xscarf": return `<g class="wear"><path d="M68 114 Q100 138 132 114" stroke="#fff" stroke-width="12" fill="none" stroke-linecap="round"/><path d="M68 114 Q100 138 132 114" stroke="#D9343F" stroke-width="12" fill="none" stroke-dasharray="6 6"/>
+      <path d="M112 128 l10 -2 l6 34 l-10 2Z" fill="#fff"/><path d="M113 136 l10 -2 M115 146 l10 -2 M117 156 l10 -2" stroke="#D9343F" stroke-width="3.6"/><path d="M118 163 v5 M121 162.6 v5 M124 162 v5 M127 161.4 v5" stroke="#D9343F" stroke-width="1.8" stroke-linecap="round"/></g>`;
+    case "garland": return `<g class="wear"><path d="M70 114 Q100 142 130 114" stroke="#2A7F4F" stroke-width="3.6" fill="none" stroke-linecap="round"/><path d="M70 114 Q100 142 130 114" stroke="#5DBB85" stroke-width="1.2" fill="none" stroke-dasharray="2 3"/>
+      ${[.1, .26, .42, .58, .74, .9].map((t, i) => { const x = (1 - t) * (1 - t) * 70 + 2 * (1 - t) * t * 100 + t * t * 130, y = (1 - t) * (1 - t) * 114 + 2 * (1 - t) * t * 142 + t * t * 114; const c = ["#FF5A7A", "#FFD24D", "#5CC8FF", "#7BE08A", "#C79BFF", "#FF5A7A"][i]; return `<circle cx="${x.toFixed(1)}" cy="${(y + 4).toFixed(1)}" r="6" fill="${c}" opacity=".25"/><circle class="wtw" style="animation-delay:${i * .35}s" cx="${x.toFixed(1)}" cy="${(y + 4).toFixed(1)}" r="3.2" fill="${c}"/>`; }).join("")}</g>`;
+    case "jingle": return `<g class="wear"><path d="M72 116 Q100 134 128 116" stroke="#D9343F" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M76 114 Q100 130 124 114" stroke="#fff" stroke-opacity=".35" stroke-width="1.6" fill="none" stroke-dasharray="1 5" stroke-linecap="round"/>
+      <g transform="translate(100 142)"><path d="M-8 -6 C-12 -10 -4 -14 0 -9 C4 -14 12 -10 8 -6Z" fill="#2E9E5B"/><circle cx="0" cy="3" r="7.4" fill="#FFD25A" stroke="#C99416" stroke-width="1.3"/><path d="M-7 2 h14" stroke="#C99416" stroke-width="1.2"/><circle cx="0" cy="5.4" r="1.4" fill="#8A5A10"/><circle cx="-2.6" cy="0" r="1.8" fill="#fff" opacity=".7"/></g></g>`;
     case "sweater": return ""; // рисуется отдельно поверх туловища
     default: return "";
   }
@@ -1078,6 +1089,10 @@ const SWEATER = `<g class="wear"><path d="M64 142 C 64 118, 80 106, 100 106 C 12
   ${[74, 82, 90, 110, 118, 126].map((x) => `<path d="M${x} 122 V180" stroke="#6A88D4" stroke-width="2"/>`).join("")}
   <path d="M100 150 C 90 140 92 132 98 134 L100 136 L102 134 C 108 132 110 140 100 150Z" fill="#FF8FB0"/>
   <path d="M66 176 H134" stroke="#5E7CC8" stroke-width="6"/><path d="M72 112 Q100 132 128 112 L130 122 Q100 142 70 122Z" fill="#5E7CC8"/></g>`;
+const NYSWEATER = `<g class="wear"><path d="M64 142 C 64 118, 80 106, 100 106 C 120 106, 136 118, 136 142 C 138 160, 136 172, 134 182 L66 182 C 64 172, 62 160, 64 142Z" fill="#C8423F"/>
+  <path d="M63 160 H137 M63 168 H137" stroke="#fff" stroke-opacity=".9" stroke-width="3"/>${[72, 84, 96, 108, 120, 130].map((x, i) => `<path d="M${x} 162.6 l3 -3 l3 3 l-3 3z" fill="#FFD25A"/>`).join("")}
+  <g transform="translate(100 140)" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M0 -11 V11 M-9.5 -5.5 L9.5 5.5 M-9.5 5.5 L9.5 -5.5"/><path d="M-3 -9 L0 -6 L3 -9 M-3 9 L0 6 L3 9" stroke-width="1.6"/></g>
+  <path d="M66 176 H134" stroke="#A93330" stroke-width="6"/><path d="M72 112 Q100 132 128 112 L130 122 Q100 142 70 122Z" fill="#A93330"/></g>`;
 
 // что сейчас надето с учётом праздника и погоды
 function outfitOf(p) {
@@ -1180,8 +1195,8 @@ async function openAlbum(p) {
   const d = await api("/api/kulik/album");
   const cards = d.levels.slice().reverse().map((l, i) => `
     <div class="pol" style="--r:${(i % 2 ? 1.6 : -1.4)}deg">
-      <div class="pol-ph lv${l.level}"><div class="pol-dog sg-${l.stage}">${dogSvg({ head: l.cloth_id && ["cap", "glasses", "santa", "flower", "crown"].includes(l.cloth_id) ? l.cloth_id : null,
-        neck: l.cloth_id && ["bandana", "scarf", "bow", "sweater"].includes(l.cloth_id) ? l.cloth_id : null })}</div></div>
+      <div class="pol-ph lv${l.level}"><div class="pol-dog sg-${l.stage}">${dogSvg({ head: l.cloth_id && ["cap", "glasses", "santa", "flower", "crown", "antlers", "elf"].includes(l.cloth_id) ? l.cloth_id : null,
+        neck: l.cloth_id && ["bandana", "scarf", "bow", "sweater", "xscarf", "garland", "jingle", "nysweater"].includes(l.cloth_id) ? l.cloth_id : null })}</div></div>
       <b>Уровень ${l.level}</b>
       <small>${l.date ? fmtDate(l.date) : "ещё до альбома"}</small>
       ${l.trick ? `<small class="pol-t">научился: ${esc(l.trick)}</small>` : l.level === 1 ? `<small class="pol-t">вылупился</small>` : ""}
@@ -1236,6 +1251,16 @@ function bdayCake(b) {
 }
 
 /* ---------- комната в карточке питомца ---------- */
+// новогодний сезон: 15 декабря – 14 января
+function newYearOn(d = new Date()) {
+  const m = d.getMonth(), day = d.getDate();
+  return (m === 11 && day >= 15) || (m === 0 && day <= 14);
+}
+function newYearPetDecor(festive) {
+  const n = SCENE.ny;
+  return `<g class="ny-layer">${festive ? "" : n.swag(0, 200, 6, 12, 10) + n.swag(200, 400, 6, 12, 10, 2)}
+    ${n.tree(366, 268, 160, 80)}${n.gift(300, 250, 24, 18, "#6FA8F0", "#fff")}${n.gift(322, 254, 18, 14, "#E8495E")}</g>`;
+}
 function roomMode(h = new Date().getHours()) {
   return h >= 20 || h < 7 ? "night" : h >= 17 ? "evening" : "day";
 }
@@ -1316,7 +1341,7 @@ function petRoomSvg(p, mode, spot) {
     : E ? { w1: "#F6CDB8", w2: "#E9AE98", st: .2, wn: "#EDBBA6", wl: "#DC9A84", bb: "#FBE6DA", f1: "#CB8F5C", f2: "#A66D44", pl: "rgba(90,45,20,.24)", rug: "#F0A9B9", rugB: "#E27E9A" }
     : { w1: "#FFEDE3", w2: "#F8D2C0", st: .3, wn: "#F8DCCB", wl: "#EBBBA5", bb: "#FFF7F0", f1: "#DDAA74", f2: "#BC8452", pl: "rgba(110,60,25,.22)", rug: "#F7C0CC", rugB: "#EE8FA8" };
   const wk = p.weather?.kind, grey = ["snow", "rain", "storm", "fog", "cloud"].includes(wk);
-  const sky = N ? (grey ? ["#1E2340", "#3A3F66"] : ["#121A4A", "#343C86"]) : E ? (grey ? ["#8C86A8", "#C9A79E"] : ["#7A78C6", "#FFB48E"]) : grey ? (wk === "cloud" ? ["#A9C3DE", "#E3ECF5"] : ["#AEB8C8", "#DCE2EA"]) : ["#86C7FF", "#E2F5FF"];
+  const sky = N ? (grey ? ["#1E2340", "#3A3F66"] : ["#121A4A", "#343C86"]) : E ? (grey ? ["#8C86A8", "#C9A79E"] : ["#7A78C6", "#FFB48E"]) : grey ? (wk === "cloud" ? ["#A9C3DE", "#E3ECF5"] : ["#AEB8C8", "#DCE2EA"]) : newYearOn() ? ["#A9C2DE", "#EAF3FA"] : ["#86C7FF", "#E2F5FF"];
   const win = `
     <rect x="266" y="84" width="96" height="98" rx="5" fill="#FBF3EA" stroke="#D9C2AE" stroke-width="1.4"/>
     <rect x="272" y="90" width="84" height="86" rx="2" fill="url(#pr-sky)"/>
@@ -1324,7 +1349,7 @@ function petRoomSvg(p, mode, spot) {
            <g transform="translate(334 110)" opacity="${grey ? 0 : 1}"><circle r="16" fill="#FFF3C4" opacity=".14"/><path d="M0 -8A8 8 0 1 0 8 3.4A6.4 6.4 0 1 1 0 -8Z" fill="#FFF3C4"/></g>`
       : E ? `<circle cx="300" cy="160" r="20" fill="#FFE1A0" opacity=".35"/><circle cx="300" cy="160" r="11" fill="#FFD27A"/>`
       : grey ? "" : `<circle cx="336" cy="108" r="8" fill="#FFE27A"/><g class="cloud-slow"><ellipse cx="296" cy="116" rx="13" ry="5" fill="#fff"/><ellipse cx="306" cy="111" rx="8" ry="5.4" fill="#fff"/></g>`}
-    <path d="M272,176 L282,158 L292,166 L304,150 L318,166 L330,156 L344,168 L356,160 V176Z" fill="${N ? "#1B2152" : E ? "#B07AA0" : "#9ED08C"}"/>
+    <path d="M272,176 L282,158 L292,166 L304,150 L318,166 L330,156 L344,168 L356,160 V176Z" fill="${newYearOn() ? (N ? "#8A9CC4" : "#F4F7FB") : N ? "#1B2152" : E ? "#B07AA0" : "#9ED08C"}"/>
     ${wk === "snow" ? `<path d="M272,176 L282,158 L292,166 L304,150 L318,166 L330,156 L344,168 L356,160 V176Z" fill="#F4F7FB"/>` : ""}
     ${N ? `<g fill="#FFD98A">${[[286, 168], [298, 162], [318, 170], [334, 164], [348, 170]].map(([x, y]) => `<rect x="${x}" y="${y}" width="2.4" height="2.4"/>`).join("")}</g>` : ""}
     <path d="M276,172 L304,94" stroke="#fff" stroke-opacity=".12" stroke-width="10"/>
@@ -1401,6 +1426,7 @@ function petRoomSvg(p, mode, spot) {
     <ellipse cx="204" cy="252" rx="104" ry="19" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.4" stroke-dasharray="5 5"/>
     ${doghouse}${toys}${bdayCake(p.birthday)}
     ${(p.birthday || state.me?.couple?.milestone) ? festiveDecor(p.birthday?.n ?? state.me.couple.milestone.n) : ""}
+    ${newYearOn() ? newYearPetDecor(!!(p.birthday || state.me?.couple?.milestone)) : ""}
     </g>
     <rect width="400" height="300" fill="url(#pr-vig)"/>
   </svg>`;
@@ -1483,7 +1509,7 @@ function taxSvg(P) {
       <path d="M100 98 C 132 98, 142 138, 138 176 C 135 200, 65 200, 62 176 C 58 138, 68 98, 100 98Z" fill="url(#${I}-body)"/>
       <path d="M74 120 C 72 140, 72 158, 76 176" stroke="#fff" stroke-opacity=".22" stroke-width="4" fill="none" stroke-linecap="round"/>
       <path d="M100 112 C 86 116, 82 146, 88 180 C 94 188, 106 188, 112 180 C 118 146, 114 116, 100 112Z" fill="url(#${I}-cream)"/>
-      ${P.neck === "sweater" ? SWEATER : ""}
+      ${P.neck === "sweater" ? SWEATER : P.neck === "nysweater" ? NYSWEATER : ""}
       <path d="M85 170 C 81 184, 81 194, 84 204 H 98 C 99 194, 99 184, 97 170Z" fill="url(#${I}-leg)"/>
       <path d="M115 170 C 119 184, 119 194, 116 204 H 102 C 101 194, 101 184, 103 170Z" fill="url(#${I}-leg)"/>
       <ellipse cx="88" cy="205" rx="11" ry="5.4" fill="url(#${I}-cream)"/><ellipse cx="112" cy="205" rx="11" ry="5.4" fill="url(#${I}-cream)"/>

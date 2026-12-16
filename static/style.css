@@ -1012,3 +1012,8 @@ body::before { content: ""; position: fixed; left: 0; right: 0; top: 0; bottom: 
 .goal-note { margin-top: 4px; font-size: 12px; }
 .goal-note span { color: var(--ok); font-weight: 800; }
 .ct-paidline { margin: -4px 0 10px; text-align: center; }
+
+.scene-svg .ny-flake { animation: nyFall linear infinite; opacity: .9; }
+@keyframes nyFall { from { transform: translate(0, 0); opacity: 0; } 10% { opacity: .95; } to { transform: translate(-6px, var(--ny-h, 230px)); opacity: .2; } }
+
+.dog .wtw { animation: scTw 2.2s ease-in-out infinite; }

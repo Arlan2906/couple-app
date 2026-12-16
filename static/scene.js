@@ -23,20 +23,24 @@ const SCENE = (() => {
      <rect width="360" height="230" fill="url(#sc-vig)"/>
      ${night ? `<rect width="360" height="230" fill="${tint}" opacity=".26"/>` : ""}`;
 
-  const windowSvg = (x, y, w, h, night, curtains = true) => {
+  const windowSvg = (x, y, w, h, night, curtains = true, winter = false) => {
     const stars = night
       ? [[.22, .2], [.7, .14], [.45, .5], [.82, .62], [.3, .78], [.6, .8]].map(([a, b], i) =>
           `<circle class="tw" style="animation-delay:${i * .5}s" cx="${(x + 4 + (w - 8) * a).toFixed(1)}" cy="${(y + 4 + (h - 8) * b).toFixed(1)}" r="1.3" fill="#fff"/>`).join("")
         + `<g transform="translate(${x + w * .68} ${y + h * .27})"><path d="M0 -7A7 7 0 1 0 7 3A5.6 5.6 0 1 1 0 -7Z" fill="#FFF3C4"/></g>`
-      : `<g class="cloud-slow"><ellipse cx="${x + w * .34}" cy="${y + h * .3}" rx="10" ry="4" fill="#fff" opacity=".95"/><ellipse cx="${x + w * .5}" cy="${y + h * .25}" rx="7" ry="4.6" fill="#fff" opacity=".95"/></g>
+      : winter
+        ? `<g class="cloud-slow"><ellipse cx="${x + w * .34}" cy="${y + h * .3}" rx="11" ry="4.4" fill="#fff" opacity=".9"/><ellipse cx="${x + w * .52}" cy="${y + h * .24}" rx="8" ry="5" fill="#fff" opacity=".9"/></g>
+           <circle cx="${x + w * .8}" cy="${y + h * .2}" r="4.2" fill="#FFF4CF" opacity=".85"/>`
+        : `<g class="cloud-slow"><ellipse cx="${x + w * .34}" cy="${y + h * .3}" rx="10" ry="4" fill="#fff" opacity=".95"/><ellipse cx="${x + w * .5}" cy="${y + h * .25}" rx="7" ry="4.6" fill="#fff" opacity=".95"/></g>
          <circle cx="${x + w * .78}" cy="${y + h * .22}" r="5" fill="#FFE27A"/>`;
-    const hills = `<path d="M${x + 3} ${y + h - 3} Q${x + w * .3} ${y + h * .62} ${x + w * .55} ${y + h * .78} T${x + w - 3} ${y + h * .7} V${y + h - 3}Z" fill="${night ? "#1a2150" : "#9ADB8A"}"/>`;
+    const hills = `<path d="M${x + 3} ${y + h - 3} Q${x + w * .3} ${y + h * .62} ${x + w * .55} ${y + h * .78} T${x + w - 3} ${y + h * .7} V${y + h - 3}Z" fill="${night ? (winter ? "#8a9cc4" : "#1a2150") : winter ? "#F6FAFE" : "#9ADB8A"}"/>`
+      + (winter ? `<g transform="translate(${x + w * .26} ${y + h - 4})"><path d="M0 0 L-7 0 L0 -13 L7 0Z" fill="#2E7F54"/><path d="M0 -9 L-6 -1 L0 -4 L6 -1Z" fill="#fff" opacity=".9"/><path d="M0 -17 L-5 -7 L0 -9 L5 -7Z" fill="#2E7F54"/><path d="M0 -17 L-3 -11 L0 -12 L3 -11Z" fill="#fff"/></g><g transform="translate(${x + w * .6} ${y + h - 4})"><path d="M0 0 L-5 0 L0 -10 L5 0Z" fill="#256B47"/><path d="M0 -6 L-4 -1 L0 -3 L4 -1Z" fill="#fff" opacity=".9"/></g>` : "");
     return `
       <g>
         <rect x="${x - 4}" y="${y - 4}" width="${w + 8}" height="${h + 8}" rx="5" fill="#FBF3EA" stroke="#D3BBA6" stroke-width="1.2"/>
         <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="url(#${night ? "sc-skyn" : "sc-skyd"})"/>
         <defs>
-          <linearGradient id="sc-skyd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#86C7FF"/><stop offset="1" stop-color="#E2F5FF"/></linearGradient>
+          <linearGradient id="sc-skyd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${winter ? "#A9C2DE" : "#86C7FF"}"/><stop offset="1" stop-color="${winter ? "#EAF3FA" : "#E2F5FF"}"/></linearGradient>
           <linearGradient id="sc-skyn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B2354"/><stop offset="1" stop-color="#3E4690"/></linearGradient>
         </defs>
         ${stars}${hills}
@@ -138,7 +142,7 @@ const SCENE = (() => {
       ${[[40, 150, 162], [150, 150, 162], [260, 150, 162], [90, 162, 177], [210, 162, 177], [320, 162, 177], [20, 177, 194], [130, 177, 194], [250, 177, 194], [340, 177, 194], [70, 194, 213], [180, 194, 213], [300, 194, 213]].map(([x, a, b]) => `<path d="M${x} ${a}V${b}" stroke="rgba(90,50,20,.18)"/>`).join("")}
       <rect y="150" width="360" height="14" fill="url(#sc-fshade)"/>
       ${night ? "" : `<path d="M204 96 L260 96 L330 224 L226 224Z" fill="url(#sc-beam)" opacity=".7"/>`}
-      ${windowSvg(206, 30, 52, 62, night)}
+      ${windowSvg(206, 30, 52, 62, night, true, c.newyear)}
       ${frameSlots}
       <ellipse cx="180" cy="204" rx="92" ry="19" fill="#F3C7A6"/>
       <ellipse cx="180" cy="204" rx="92" ry="19" fill="none" stroke="#E39A7C" stroke-width="2.4"/>
@@ -211,7 +215,7 @@ const SCENE = (() => {
       <rect x="187" y="42" width="2.6" height="22" rx="1.3" fill="#8A93A0"/><rect x="187" y="78" width="2.6" height="34" rx="1.3" fill="#8A93A0"/>
       <rect x="162" y="48" width="12" height="14" fill="#FFF" stroke="#E5E8EE"/><path d="M168 58l-3 -3a2 2 0 0 1 3 -3a2 2 0 0 1 3 3z" fill="#FF6F8E"/>
       <circle cx="176" cy="92" r="3" fill="#F2B84B"/><circle cx="168" cy="100" r="3" fill="#4EA6E0"/>
-      ${windowSvg(212, 30, 50, 56, night, false)}
+      ${windowSvg(212, 30, 50, 56, night, false, c.newyear)}
       <rect x="208" y="82" width="58" height="3" fill="none"/>
       <g><rect x="228" y="76" width="18" height="10" rx="2" fill="#C97B4A"/><path d="M232 76q-2 -8 2 -10q2 4 2 10M240 76q2 -8 6 -9q0 5 -2 9" fill="#58B573"/></g>
       <!-- часы -->
@@ -240,12 +244,13 @@ const SCENE = (() => {
   /* ---------- Сад ---------- */
   function garden(c) {
     const { has, night } = c;
+    const W = !!c.newyear;                       // зима
     const rand = seeded(7);
     const tufts = Array.from({ length: 26 }, () => {
       const x = 8 + rand() * 344, y = 134 + rand() * 90;
-      return `<path d="M${x.toFixed(0)} ${y.toFixed(0)}l-2.4 -6M${x.toFixed(0)} ${y.toFixed(0)}v-8M${x.toFixed(0)} ${y.toFixed(0)}l2.4 -6" stroke="${night ? "#2E6B4A" : "#4E9E48"}" stroke-width="1.4" stroke-linecap="round"/>`;
+      return `<path d="M${x.toFixed(0)} ${y.toFixed(0)}l-2.4 -6M${x.toFixed(0)} ${y.toFixed(0)}v-8M${x.toFixed(0)} ${y.toFixed(0)}l2.4 -6" stroke="${W ? (night ? "#7f95b8" : "#A9BBD0") : night ? "#2E6B4A" : "#4E9E48"}" stroke-width="1.4" stroke-linecap="round"/>`;
     }).join("");
-    const daisies = [[86, 196], [128, 214], [214, 178], [250, 150], [330, 140], [20, 190], [300, 218]].map(([x, y]) =>
+    const daisies = W ? "" : [[86, 196], [128, 214], [214, 178], [250, 150], [330, 140], [20, 190], [300, 218]].map(([x, y]) =>
       `<g transform="translate(${x} ${y})">${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="0" cy="-3" rx="1.6" ry="2.6" fill="#fff" transform="rotate(${a})"/>`).join("")}<circle r="1.5" fill="#FFC94D"/></g>`).join("");
 
     const tree = has("tree") ? `
@@ -253,10 +258,10 @@ const SCENE = (() => {
         <ellipse cx="46" cy="158" rx="40" ry="7" fill="rgba(0,0,0,.16)"/>
         <path d="M39 156 Q41 118 40 84 H54 Q53 118 55 156Z" fill="#8B5A36"/><path d="M45 100l-8 -6M49 118l8 -7" stroke="#6E4527" stroke-width="2.4" stroke-linecap="round"/>
         <g class="sway" style="transform-origin:46px 90px">
-          <circle cx="22" cy="72" r="24" fill="#3F9650"/><circle cx="70" cy="70" r="24" fill="#3F9650"/><circle cx="46" cy="90" r="22" fill="#47A558"/>
-          <circle cx="46" cy="50" r="28" fill="#55B866"/><circle cx="28" cy="62" r="22" fill="#4EAE5C"/><circle cx="64" cy="60" r="22" fill="#4EAE5C"/>
-          <circle cx="38" cy="44" r="12" fill="#6CCB78" opacity=".7"/>
-          ${[[30, 70], [58, 52], [66, 74], [44, 80], [20, 52]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.2" fill="#E24A3C"/><circle cx="${x - 1}" cy="${y - 1}" r=".9" fill="#fff" opacity=".7"/>`).join("")}
+          <circle cx="22" cy="72" r="24" fill="${W ? "#D3E0EE" : "#3F9650"}"/><circle cx="70" cy="70" r="24" fill="${W ? "#D3E0EE" : "#3F9650"}"/><circle cx="46" cy="90" r="22" fill="${W ? "#DCE7F2" : "#47A558"}"/>
+          <circle cx="46" cy="50" r="28" fill="${W ? "#F4F8FC" : "#55B866"}"/><circle cx="28" cy="62" r="22" fill="${W ? "#E6EEF7" : "#4EAE5C"}"/><circle cx="64" cy="60" r="22" fill="${W ? "#E6EEF7" : "#4EAE5C"}"/>
+          <circle cx="38" cy="44" r="12" fill="${W ? "#fff" : "#6CCB78"}" opacity=".7"/>
+          ${(W ? [] : [[30, 70], [58, 52], [66, 74], [44, 80], [20, 52]]).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.2" fill="#E24A3C"/><circle cx="${x - 1}" cy="${y - 1}" r=".9" fill="#fff" opacity=".7"/>`).join("")}
         </g>
       </g>` : ghost(46, 96);
     const tent = has("tent") ? `
@@ -267,6 +272,7 @@ const SCENE = (() => {
         <path d="M130 160 L146 124 L162 160Z" fill="#4B3023"/>
         <path d="M146 124 L146 160" stroke="#3a2418" stroke-width="1"/>
         <path d="M118 140 L146 112 M174 140 L146 112" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-dasharray="4 3"/>
+        ${W ? `<path d="M146 106 L170 134 Q160 128 154 132 Q146 124 138 132 Q130 128 122 134Z" fill="#fff"/>` : ""}
         <path d="M146 106V92" stroke="#6B452B" stroke-width="1.6"/><path d="M146 92l16 4 -16 5z" fill="#E24A5E"/>
         <path d="M102 160 L88 168M190 160 L204 168" stroke="#8a7a60" stroke-width="1"/>
         <circle cx="88" cy="168" r="1.6" fill="#6B452B"/><circle cx="204" cy="168" r="1.6" fill="#6B452B"/>
@@ -274,14 +280,18 @@ const SCENE = (() => {
     const fountain = has("fountain") ? `
       <g>
         <ellipse cx="314" cy="198" rx="36" ry="10" fill="rgba(0,0,0,.14)"/>
-        <ellipse cx="314" cy="190" rx="34" ry="10" fill="#C9CED8"/><ellipse cx="314" cy="188" rx="30" ry="8" fill="#8ED2F3"/>
+        <ellipse cx="314" cy="190" rx="34" ry="10" fill="#C9CED8"/><ellipse cx="314" cy="188" rx="30" ry="8" fill="${W ? "#DDF0FB" : "#8ED2F3"}"/>
         <path d="M280 190v-4q0 -8 34 -8t34 8v4" fill="none"/>
         <rect x="309" y="160" width="10" height="28" fill="#B7BDC9"/>
-        <ellipse cx="314" cy="160" rx="17" ry="5" fill="#C9CED8"/><ellipse cx="314" cy="159" rx="14" ry="3.6" fill="#8ED2F3"/>
+        <ellipse cx="314" cy="160" rx="17" ry="5" fill="#C9CED8"/>${W ? `<path d="M298 159 q16 -9 32 0 q-16 4 -32 0z" fill="#fff"/><path d="M280 188 q34 -12 68 0 q-34 6 -68 0z" fill="#fff" opacity=".8"/>` : ""}<ellipse cx="314" cy="159" rx="14" ry="3.6" fill="${W ? "#EEF8FE" : "#8ED2F3"}"/>
         <g class="jet"><path d="M314 158V138" stroke="#CFEFFF" stroke-width="2.4" stroke-linecap="round"/><path d="M314 140q-10 -2 -14 18M314 140q10 -2 14 18" stroke="#CFEFFF" stroke-width="1.8" fill="none" stroke-linecap="round"/></g>
         <circle class="drop" cx="300" cy="170" r="1.6" fill="#CFEFFF"/><circle class="drop d2" cx="328" cy="170" r="1.6" fill="#CFEFFF"/>
       </g>` : ghost(314, 172);
-    const tulips = has("tulip") ? `
+    const tulips = has("tulip") && W ? `
+      <g>
+        <ellipse cx="258" cy="216" rx="34" ry="8" fill="#DCE6F2"/><ellipse cx="258" cy="214" rx="32" ry="6.5" fill="#fff"/>
+        ${[[240, 20, 30], [258, 26, 40], [277, 18, 26]].map(([x, w, h]) => `<g><path d="M${x} ${214 - h} L${x + w / 2} 214 L${x - w / 2} 214Z" fill="#2E7F54"/><path d="M${x} ${214 - h} L${x + w / 3} ${214 - h * .45} Q${x} ${214 - h * .6} ${x - w / 3} ${214 - h * .45}Z" fill="#fff"/><path d="M${x - w / 2 + 2} 213 L${x + w / 2 - 2} 213" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></g>`).join("")}
+      </g>` : has("tulip") ? `
       <g>
         <ellipse cx="258" cy="216" rx="34" ry="8" fill="#8a5a3a"/><ellipse cx="258" cy="214" rx="32" ry="6.5" fill="#9b6845"/>
         ${[[240, 190, "#E24A5E"], [248, 184, "#FFC94D"], [257, 188, "#F27FB6"], [266, 182, "#B58CE8"], [275, 189, "#E24A5E"], [283, 192, "#FFC94D"]].map(([x, y, col], i) => `
@@ -300,32 +310,38 @@ const SCENE = (() => {
         </g>
       </g>` : ghost(250, 52);
 
-    const skyTop = night ? "#141c4d" : "#79C6FF", skyBot = night ? "#3b4285" : "#E3F6FF";
+    const skyTop = night ? "#141c4d" : W ? "#9DB6D4" : "#79C6FF", skyBot = night ? "#3b4285" : W ? "#EAF2F9" : "#E3F6FF";
     return `
       <defs>
         <linearGradient id="gd-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${skyTop}"/><stop offset="1" stop-color="${skyBot}"/></linearGradient>
-        <linearGradient id="gd-lawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${night ? "#2F7A52" : "#A5DF86"}"/><stop offset="1" stop-color="${night ? "#1F5A3E" : "#62B955"}"/></linearGradient>
+        <linearGradient id="gd-lawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${night ? (W ? "#9DB1D2" : "#2F7A52") : W ? "#FBFDFF" : "#A5DF86"}"/><stop offset="1" stop-color="${night ? (W ? "#7C92B8" : "#1F5A3E") : W ? "#D6E3F1" : "#62B955"}"/></linearGradient>
         <pattern id="gd-mow" width="44" height="44" patternUnits="userSpaceOnUse" patternTransform="skewX(-24)"><rect width="22" height="44" fill="#fff" opacity=".07"/></pattern>
       </defs>
       <rect width="360" height="170" fill="url(#gd-sky)"/>
       ${night
         ? `${Array.from({ length: 18 }, (_, i) => `<circle class="tw" style="animation-delay:${(i % 7) * .45}s" cx="${(i * 53 + 17) % 350}" cy="${(i * 29 + 9) % 90 + 6}" r="${i % 3 ? 1.1 : 1.7}" fill="#fff"/>`).join("")}
            <g transform="translate(300 34)"><circle r="15" fill="#FFF3C4"/><circle cx="6" cy="-3" r="12.5" fill="#262f6e"/></g>`
+        : W
+        ? `<g transform="translate(304 40)"><circle r="24" fill="#fff" opacity=".35"/><circle r="15" fill="#FFF6D8"/></g>
+           <g class="cloud-a"><ellipse cx="70" cy="40" rx="26" ry="8.5" fill="#fff"/><ellipse cx="90" cy="34" rx="15" ry="9.5" fill="#fff"/><ellipse cx="54" cy="35" rx="13" ry="7.5" fill="#fff"/></g>
+           <g class="cloud-b"><ellipse cx="190" cy="64" rx="22" ry="7" fill="#fff" opacity=".95"/><ellipse cx="206" cy="58" rx="12" ry="7.5" fill="#fff" opacity=".95"/></g>`
         : `<g transform="translate(304 38)"><circle r="28" fill="#FFE9A0" opacity=".35"/><circle r="19" fill="#FFE27A"/><g class="spin">${Array.from({ length: 10 }, (_, i) => `<path d="M0 -24V-31" stroke="#FFD24D" stroke-width="2.4" stroke-linecap="round" transform="rotate(${i * 36})"/>`).join("")}</g></g>
            <g class="cloud-a"><ellipse cx="70" cy="40" rx="24" ry="8" fill="#fff"/><ellipse cx="88" cy="34" rx="14" ry="9" fill="#fff"/><ellipse cx="56" cy="35" rx="12" ry="7" fill="#fff"/></g>
            <g class="cloud-b"><ellipse cx="180" cy="62" rx="20" ry="6.5" fill="#fff" opacity=".9"/><ellipse cx="194" cy="57" rx="11" ry="7" fill="#fff" opacity=".9"/></g>
            <path class="bird" d="M120 30q4 -5 8 0q4 -5 8 0" stroke="#4a5568" stroke-width="1.5" fill="none" stroke-linecap="round"/>
            <path class="bird b2" d="M138 44q3 -4 6 0q3 -4 6 0" stroke="#4a5568" stroke-width="1.3" fill="none" stroke-linecap="round"/>`}
-      <path d="M0 126 Q60 96 130 120 T260 112 T360 118 V150 H0Z" fill="${night ? "#1f4a46" : "#B4E1A0"}"/>
-      <path d="M0 136 Q80 112 170 134 T360 128 V160 H0Z" fill="${night ? "#245a4a" : "#93D285"}"/>
+      <path d="M0 126 Q60 96 130 120 T260 112 T360 118 V150 H0Z" fill="${night ? (W ? "#8DA2C6" : "#1f4a46") : W ? "#F3F8FD" : "#B4E1A0"}"/>
+      <path d="M0 136 Q80 112 170 134 T360 128 V160 H0Z" fill="${night ? (W ? "#7A90B6" : "#245a4a") : W ? "#E4EDF7" : "#93D285"}"/>
       <!-- забор -->
       <rect y="124" width="360" height="3.5" fill="${night ? "#c9c3d6" : "#fff"}"/><rect y="138" width="360" height="3.5" fill="${night ? "#c9c3d6" : "#fff"}"/>
       ${Array.from({ length: 26 }, (_, i) => `<path d="M${i * 14 + 2} 154V122l5 -5l5 5V154z" fill="${night ? "#d7d2e4" : "#FFFDF8"}" stroke="${night ? "#a39db8" : "#E3DCCB"}" stroke-width=".8"/>`).join("")}
+      ${W ? Array.from({ length: 26 }, (_, i) => `<path d="M${i * 14 + 1} 119.4l6 -5.6l6 5.6q-6 -3 -12 0z" fill="#fff"/>`).join("") + `<path d="M0 122.6 h360 v2 H0z M0 136.6 h360 v2 H0z" fill="#fff" opacity=".9"/>` : ""}
       <rect y="152" width="360" height="78" fill="url(#gd-lawn)"/>
       <rect y="152" width="360" height="78" fill="url(#gd-mow)"/>
       <rect y="152" width="360" height="10" fill="url(#sc-fshade)"/>
       <!-- дорожка из камней -->
       ${[[184, 214, 24, 7], [190, 198, 20, 6], [176, 186, 17, 5], [182, 175, 14, 4.2], [178, 166, 11, 3.4]].map(([x, y, rx, ry]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${night ? "#7b8090" : "#D7D3C8"}" stroke="${night ? "#5f6475" : "#B9B3A5"}"/>`).join("")}
+      ${W ? [[30, 214, 40, 7], [120, 224, 46, 6], [210, 226, 40, 5], [330, 222, 44, 7], [70, 176, 30, 4], [250, 166, 34, 4]].map(([x, y, rx, ry]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff" opacity=".85"/>`).join("") : ""}
       ${tufts}${daisies}
       ${kite}${tree}${tent}${fountain}${tulips}
       ${tail(night, "#0a1040")}`;
@@ -436,6 +452,102 @@ const SCENE = (() => {
       ${tail(true, "#0a0a30")}`;
   }
 
+
+  /* ---------- Новый год ---------- */
+  const ny = (() => {
+    const BULB = ["#FF5A7A", "#FFD24D", "#5CC8FF", "#7BE08A", "#C79BFF"];
+    const swag = (x0, x1, y0, sag, n, off = 0) => {
+      let d = `M${x0} ${y0}`, out = "";
+      const cx = (x0 + x1) / 2, cy = y0 + sag * 2;
+      d += ` Q${cx} ${cy} ${x1} ${y0}`;
+      out += `<path d="${d}" fill="none" stroke="#2f5a3a" stroke-width="1.3"/>`;
+      for (let i = 0; i < n; i++) {
+        const t = (i + .5) / n, x = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * cx + t * t * x1, y = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * cy + t * t * y0;
+        const c = BULB[(i + off) % BULB.length];
+        out += `<path d="M${x.toFixed(1)} ${(y - 0.5).toFixed(1)} v2" stroke="#2f5a3a" stroke-width="1"/><circle cx="${x.toFixed(1)}" cy="${(y + 4).toFixed(1)}" r="5.2" fill="${c}" opacity=".22"/><circle class="tw" style="animation-delay:${((i * .37) % 2).toFixed(2)}s" cx="${x.toFixed(1)}" cy="${(y + 4).toFixed(1)}" r="2.7" fill="${c}"/>`;
+      }
+      return out;
+    };
+    const star = (cx, cy, r) => {
+      const pts = Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; return `${(cx + rr * Math.cos(a)).toFixed(1)},${(cy + rr * Math.sin(a)).toFixed(1)}`; }).join(" ");
+      return `<polygon points="${pts}" fill="#FFD24D" stroke="#E0A81C" stroke-width=".8" stroke-linejoin="round"/>`;
+    };
+    const tree = (cx, base, h, w, lit = true) => {
+      const top = base - h, body = h * .9, trunkH = h * .1;
+      const tiers = [0, 1, 2].map((i) => {
+        const y0 = top + i * body * .26, y1 = top + body * (.42 + i * .29), hw = w * (.34 + i * .33) / 2 * 1.0;
+        return `<path d="M${cx} ${y0.toFixed(1)} L${(cx + hw).toFixed(1)} ${y1.toFixed(1)} Q${cx} ${(y1 + 4).toFixed(1)} ${(cx - hw).toFixed(1)} ${y1.toFixed(1)}Z" fill="${["#2E8B57", "#2A7F4F", "#236F44"][i]}"/>
+                <path d="M${cx} ${y0.toFixed(1)} L${(cx + hw).toFixed(1)} ${y1.toFixed(1)} Q${cx + hw * .4} ${(y1 + 1).toFixed(1)} ${cx} ${(y1 - 3).toFixed(1)}Z" fill="#000" opacity=".1"/>
+                <path d="M${(cx - hw * .6).toFixed(1)} ${(y1 - 3).toFixed(1)} q${hw * .3} 3 ${hw * .6} -1" stroke="#fff" stroke-opacity=".25" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
+      }).join("");
+      const orn = [[-.1, .3, "#FF5A7A"], [.14, .46, "#FFD24D"], [-.2, .58, "#5CC8FF"], [.04, .7, "#FF5A7A"], [.24, .76, "#C79BFF"], [-.3, .8, "#FFD24D"]]
+        .map(([dx, dy, c]) => `<circle cx="${(cx + dx * w).toFixed(1)}" cy="${(top + dy * body).toFixed(1)}" r="${(w * .045 + 1.4).toFixed(1)}" fill="${c}"/><circle cx="${(cx + dx * w - 1).toFixed(1)}" cy="${(top + dy * body - 1).toFixed(1)}" r=".9" fill="#fff" opacity=".7"/>`).join("");
+      const lights = lit ? [[.02, .22], [-.16, .44], [.2, .6], [-.04, .56], [.3, .86], [-.26, .68], [.1, .36]]
+        .map(([dx, dy], i) => `<circle class="tw" style="animation-delay:${(i * .43) % 2}s" cx="${(cx + dx * w).toFixed(1)}" cy="${(top + dy * body).toFixed(1)}" r="1.9" fill="${["#FFF3B0", "#FFD24D", "#9BE8FF"][i % 3]}"/>`).join("") : "";
+      return `<g>
+        <ellipse cx="${cx}" cy="${base + 1}" rx="${(w * .5).toFixed(1)}" ry="4" fill="rgba(0,0,0,.2)"/>
+        <rect x="${cx - 4}" y="${(base - trunkH).toFixed(1)}" width="8" height="${trunkH.toFixed(1)}" fill="#7A4524"/>
+        ${tiers}${orn}${lights}${star(cx, top - 1, w * .14 + 3)}
+        <path d="M${cx - w * .2} ${base - trunkH + 2} h${w * .4} l-3 ${trunkH - 1} h-${w * .4 - 6}z" fill="#C0453A"/>
+      </g>`;
+    };
+    const gift = (x, y, w, h, col, rib = "#FFD24D") => `<g>
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="${col}"/><rect x="${x}" y="${y}" width="${w}" height="${h * .22}" fill="#fff" opacity=".18"/>
+      <rect x="${x + w / 2 - 2}" y="${y}" width="4" height="${h}" fill="${rib}"/><rect x="${x}" y="${y + h * .4}" width="${w}" height="3.4" fill="${rib}"/>
+      <path d="M${x + w / 2} ${y} q-7 -8 -9 -2 q2 4 9 2 q7 2 9 -2 q-2 -6 -9 2Z" fill="${rib}" stroke="rgba(0,0,0,.15)" stroke-width=".6"/></g>`;
+    const wreath = (cx, cy, r) => `<g>
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#2A7F4F" stroke-width="${r * .5}"/>
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#3FA36A" stroke-width="${r * .22}" stroke-dasharray="3 3"/>
+      ${[0, 1, 2, 3, 4].map((i) => { const a = i * 1.26 + .5; return `<circle cx="${(cx + r * Math.cos(a)).toFixed(1)}" cy="${(cy + r * Math.sin(a)).toFixed(1)}" r="1.7" fill="#E8495E"/>`; }).join("")}
+      <path d="M${cx} ${cy + r} l-5 6 l5 -2 l5 2z" fill="#E8495E"/><circle cx="${cx}" cy="${cy + r - .5}" r="2.4" fill="#C0303F"/></g>`;
+    const flakes = (box, n = 16, seed = 5) => {
+      const r = seeded(seed), [x, y, w, h] = box;
+      const id = `ny-clip-${seed}`;
+      const fl = Array.from({ length: n }, () => {
+        const fx = x + r() * w, d = (3 + r() * 5).toFixed(1), dl = (-r() * 8).toFixed(1), sz = (.9 + r() * 1.3).toFixed(1);
+        return `<circle class="ny-flake" style="animation-duration:${d}s;animation-delay:${dl}s;--ny-h:${h}px" cx="${fx.toFixed(1)}" cy="${y - 4}" r="${sz}" fill="#fff"/>`;
+      }).join("");
+      return `<clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#${id})">${fl}</g>`;
+    };
+    const snowCap = (x, y, w) => `<path d="M${x} ${y} q${w * .12} -7 ${w * .28} -4 q${w * .12} -6 ${w * .3} -2 q${w * .14} -5 ${w * .26} 1 q${w * .1} -2 ${w * .16} 5 z" fill="#fff"/>`;
+
+    const rooms = {
+      living: (c) => `
+        ${flakes([206, 30, 52, 62], 12, 3)}
+        ${snowCap(203, 30, 58)}
+        ${wreath(232, 62, 13)}
+        ${tree(326, 222, 150, 76)}
+        ${gift(282, 203, 22, 18, "#6FA8F0", "#fff")}${gift(300, 208, 18, 14, "#E8495E")}${gift(351, 206, 16, 16, "#9A6FD8", "#FFD24D")}`,
+      kitchen: (c) => `
+        ${flakes([212, 30, 50, 56], 12, 4)}
+        ${snowCap(209, 30, 56)}
+        ${wreath(237, 58, 15)}
+        ${tree(346, 222, 96, 46)}
+        ${gift(204, 207, 20, 14, "#E8495E", "#fff")}${gift(222, 211, 14, 10, "#5CC8FF")}
+        <g>${[[20, 12], [60, 12], [100, 12]].map(([x, y], i) => `<g transform="translate(${x + 20} ${y + 44})"><path d="M-6 0 v12 q0 5 5 5 h2 q6 0 6 -6 v-3 h-5 v-8z" fill="${i % 2 ? "#fff" : "#E8495E"}" stroke="rgba(0,0,0,.18)" stroke-width=".6"/><rect x="-7" y="-2" width="13" height="4" rx="2" fill="#fff" stroke="rgba(0,0,0,.12)" stroke-width=".6"/></g>`).join("")}</g>`,
+      garden: (c) => `
+        ${flakes([0, 0, 360, 230], 26, 6)}
+        ${swag(2, 180, 110, 10, 9, 1)}${swag(180, 358, 110, 10, 9, 3)}
+        ${Array.from({ length: 9 }, (_, i) => { const a = [[30, 60], [58, 44], [22, 88], [70, 76], [46, 100], [82, 94], [14, 52], [90, 58], [60, 26]][i], col = BULB[i % 5]; return `<circle class="tw" style="animation-delay:${(i * .4) % 2}s" cx="${a[0]}" cy="${a[1]}" r="2.3" fill="${col}"/><circle cx="${a[0]}" cy="${a[1]}" r="5" fill="${col}" opacity=".2"/>`; }).join("")}
+        ${gift(88, 204, 22, 18, "#E8495E", "#FFD24D")}${gift(108, 208, 16, 14, "#6FA8F0", "#fff")}${gift(14, 198, 18, 16, "#9A6FD8", "#FFD24D")}
+        <g transform="translate(300 196)"><ellipse cx="0" cy="20" rx="20" ry="4" fill="rgba(0,0,0,.18)"/><circle cx="0" cy="12" r="12" fill="#fff"/><circle cx="0" cy="-3" r="9" fill="#fff"/><circle cx="0" cy="-17" r="6.4" fill="#fff"/>
+          <circle cx="-2.4" cy="-18.6" r=".9" fill="#333"/><circle cx="2.4" cy="-18.6" r=".9" fill="#333"/><path d="M0 -16.6 l6 1.2 l-6 1z" fill="#F5873A"/>
+          <path d="M-7 -22 h14 l-2 -6 q-5 -3 -10 0z" fill="#E8495E"/><circle cx="0" cy="-3" r="1.2" fill="#333"/><circle cx="0" cy="3" r="1.2" fill="#333"/><path d="M-9 -9 h18" stroke="#E8495E" stroke-width="2.6"/></g>`,
+      attic: (c) => `
+        ${flakes([140, 28, 80, 90], 14, 8)}
+        ${wreath(180, 30, 14)}
+        ${tree(34, 218, 92, 46)}
+        ${gift(52, 206, 20, 15, "#E8495E", "#FFD24D")}
+        ${swag(212, 358, 100, 8, 8, 2)}
+        ${[[290, 36], [314, 44], [338, 52]].map(([x, y], i) => `<g transform="translate(${x} ${y})"><path d="M-7 0 h14 v12 q0 6 -6 6 h-2 q-6 0 -6 -6z" fill="${["#E8495E", "#fff", "#2E8B57"][i]}" stroke="rgba(0,0,0,.25)" stroke-width=".6"/><rect x="-8" y="-3" width="16" height="5" rx="2.4" fill="#fff" stroke="rgba(0,0,0,.15)" stroke-width=".6"/></g>`).join("")}`,
+    };
+    return {
+      lights: (roomId) => roomId === "garden" || roomId === "attic" ? "" : `${swag(0, 180, 4, 11, 9)}${swag(180, 360, 4, 11, 9, 2)}`,
+      room: (roomId, c) => (rooms[roomId] || rooms.living)(c),
+      tree, gift, swag, star, snowCap,
+    };
+  })();
+
   const ROOMS = { living, kitchen, garden, attic };
 
   function render(roomId, ctx) {
@@ -451,8 +563,8 @@ const SCENE = (() => {
       }
       return `<g class="bunting">${out}</g>`;
     })() : "";
-    return `<svg class="scene-svg ${night ? "is-night" : ""}" viewBox="0 0 360 230" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" role="img">${common}${fn({ ...ctx, night })}${flags}</svg>`;
+    return `<svg class="scene-svg ${night ? "is-night" : ""}" viewBox="0 0 360 230" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" role="img">${common}${fn({ ...ctx, night })}${ctx.newyear ? `<g class="ny-layer">${ny.room(roomId, ctx)}${ctx.festive ? "" : ny.lights(roomId)}</g>` : ""}${flags}</svg>`;
   }
 
-  return { render };
+  return { render, ny };
 })();
