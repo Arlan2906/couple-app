@@ -6,9 +6,10 @@ from collections import OrderedDict
 
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import CommandObject, CommandStart
-from aiogram.types import (BufferedInputFile, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup,
+from aiogram.types import (BotCommand, BufferedInputFile, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup,
                            MenuButtonWebApp, Message, WebAppInfo)
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from . import config
 from . import ratelimit
@@ -57,7 +58,10 @@ async def on_start(message: Message, command: CommandObject):
             else:
                 ratelimit.fail(uid)
                 text += "\n\nКод приглашения не подошёл"
-        await s.commit()
+        try:
+            await s.commit()
+        except IntegrityError:   # Mini App успел создать пользователя раньше — это не ошибка
+            await s.rollback()
     await message.answer(text, reply_markup=open_app_kb())
 
 
@@ -119,6 +123,10 @@ async def fallback(message: Message):
 async def setup_bot() -> None:
     if not bot or not config.WEBAPP_URL:
         return
+    try:
+        await bot.set_my_commands([BotCommand(command="start", description="Открыть наше приложение")])
+    except Exception as e:   # подсказка команд не критична
+        log.warning("set_my_commands: %s", e)
     await bot.set_chat_menu_button(
         menu_button=MenuButtonWebApp(text="Открыть", web_app=WebAppInfo(url=config.WEBAPP_URL))
     )

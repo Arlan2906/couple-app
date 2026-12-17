@@ -1021,3 +1021,10 @@ body::before { content: ""; position: fixed; left: 0; right: 0; top: 0; bottom: 
 .ct-dest b { flex: 1; min-width: 0; }
 .goals-closed { margin-top: 16px; }
 .goals-closed .card { opacity: .8; }
+
+/* подпись группы одежды и тост поверх открытой шторки */
+.wr-sub { display: block; margin: 12px 0 6px; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--hint); }
+.wr-ny .wr-it:not(.on):not(.locked) { background: linear-gradient(135deg, #FFF1F4, #EAF7EE); box-shadow: inset 0 0 0 1.5px rgba(46, 158, 91, .25); }
+body:has(#sheet:not([hidden])) .toast { bottom: auto; top: calc(14px + env(safe-area-inset-top)); z-index: 60; }
+[hidden] { display: none !important; }
+.toast { width: max-content; text-align: center; }

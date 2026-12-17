@@ -477,6 +477,8 @@ async def goals_deposit(gid: int, body: DepositIn, user: User = Depends(paired_u
     if g.closed_at:
         raise HTTPException(409, "Цель закрыта")
     before = (await s.execute(select(func.coalesce(func.sum(Deposit.amount), 0)).where(Deposit.goal_id == g.id))).scalar()
+    if before + body.amount < 0:
+        raise HTTPException(400, f"В копилке всего {max(before, 0):,}\u00a0₸, больше снять нельзя".replace(",", "\u00a0"))
     s.add(Deposit(goal_id=g.id, user_id=user.id, amount=body.amount))
     await s.commit()
     after = before + body.amount
