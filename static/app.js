@@ -24,18 +24,30 @@ const plural = (n, one, few, many) => {
   return many;
 };
 
-async function api(path, { method = "GET", json, form } = {}) {
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Сервер на бесплатном хостинге засыпает: пока он просыпается, запросы падают (сеть, 502/503/504 или страница-заглушка).
+// Такие случаи тихо повторяем, чтобы человек видел «просыпаемся», а не ошибку.
+async function api(path, { method = "GET", json, form, retries = method === "GET" ? 6 : 2 } = {}) {
   const headers = {};
   if (tg?.initData) headers["X-Init-Data"] = tg.initData;
   let body;
   if (json !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(json); }
   if (form) body = form;
-  const r = await fetch(path, { method, headers, body });
-  const data = await r.json().catch(() => ({}));
+  let r, data, lastErr;
+  for (let i = 0; i <= retries; i++) {
+    try {
+      r = await fetch(path, { method, headers, body });
+      const asleep = [502, 503, 504].includes(r.status) || (r.ok && !(r.headers.get("content-type") || "").includes("json"));
+      if (!asleep) { data = await r.json().catch(() => ({})); lastErr = null; break; }
+      lastErr = new Error("Сервер просыпается");
+    } catch (e) { lastErr = new Error("Нет связи с сервером"); }
+    if (i < retries) await sleep(1200 * (i + 1));
+  }
+  if (lastErr) { lastErr.offline = true; toast(lastErr.message === "Нет связи с сервером" ? "Нет связи. Проверь интернет" : "Сервер ещё просыпается, попробуй через минуту"); throw lastErr; }
   if (!r.ok) {
     const msg = typeof data.detail === "string" ? data.detail : "Что-то пошло не так";
     toast(msg);
-    throw new Error(msg);
+    const err = new Error(msg); err.status = r.status; throw err;
   }
   return data;
 }
@@ -85,9 +97,17 @@ function fab(onClick) {
 /* ---------- старт ---------- */
 async function boot() {
   view.innerHTML = `<div class="boot-loader"><div class="bl-dog">${dogSvg()}</div><div class="bl-t" id="blText">Секунду…</div></div>`;
-  const slow = setTimeout(() => { const t = $("#blText"); if (t) t.textContent = "Будим сервер — иногда это до минуты"; }, 3500);
-  try { state.me = await api("/api/me"); clearTimeout(slow); }
-  catch { view.innerHTML = `<div class="empty">Открой приложение через бота в Telegram</div>`; return; }
+  const say = (ms, text) => setTimeout(() => { const t = $("#blText"); if (t) t.textContent = text; }, ms);
+  const timers = [say(3000, "Будим сервер, он немного поспал"), say(12000, "Ещё чуть-чуть, просыпается"), say(28000, "Долго просыпается. Сейчас попробуем ещё раз")];
+  try { state.me = await api("/api/me", { retries: 8 }); timers.forEach(clearTimeout); }
+  catch (e) {
+    timers.forEach(clearTimeout);
+    view.innerHTML = e.status === 401
+      ? `<div class="empty">Открой приложение через бота в Telegram</div>`
+      : `<div class="boot-loader"><div class="bl-dog">${dogSvg()}</div><div class="bl-t">Не получилось достучаться до сервера</div><button id="retryBoot" class="small">Повторить</button></div>`;
+    $("#retryBoot")?.addEventListener("click", () => boot());
+    return;
+  }
   document.title = state.me.title;
   $("#title").textContent = state.me.title;
   if (!state.me.couple || !state.me.partner) return renderOnboarding();
@@ -1197,14 +1217,17 @@ function carryHtml(p) {
   return `<h2>${esc(p.name)} — почтальон <small>передаст за вас</small></h2>
     <div class="carry">${Object.keys(CARRY_LABEL).map((k) => `<button data-carry="${k}"><span>${CARRY_ICO[k]}</span>${CARRY_LABEL[k]}</button>`).join("")}</div>`;
 }
+const NY_WEAR = ["santa", "antlers", "elf", "xscarf", "garland", "jingle", "nysweater"];
 function wardrobeHtml(p) {
   const o = p.outfit || {};
   const row = (slot, title) => {
     const items = p.wardrobe.filter((w) => w.slot === slot);
+    const chip = (w) => `<button class="wr-it ${o[slot] === w.id ? "on" : ""} ${w.unlocked ? "" : "locked"}" data-wear="${slot}:${w.id}" ${w.unlocked ? "" : `data-lock="${w.level}"`}>${w.unlocked ? "" : LOCK}${esc(w.name)}${w.unlocked ? "" : `<small>ур. ${w.level}</small>`}</button>`;
+    const ny = items.filter((w) => NY_WEAR.includes(w.id));
     return `<div class="wr-row"><span class="wr-t">${title}</span><div class="wr-items">
       <button class="wr-it ${!o[slot] ? "on" : ""}" data-wear="${slot}:">Ничего</button>
-      ${items.map((w) => `<button class="wr-it ${o[slot] === w.id ? "on" : ""} ${w.unlocked ? "" : "locked"}" data-wear="${slot}:${w.id}" ${w.unlocked ? "" : `data-lock="${w.level}"`}>${w.unlocked ? "" : LOCK}${esc(w.name)}${w.unlocked ? "" : `<small>ур. ${w.level}</small>`}</button>`).join("")}
-    </div></div>`;
+      ${items.filter((w) => !NY_WEAR.includes(w.id)).map(chip).join("")}
+    </div>${ny.length ? `<span class="wr-sub">К Новому году</span><div class="wr-items wr-ny">${ny.map(chip).join("")}</div>` : ""}</div>`;
   };
   const hint = [p.birthday ? "сегодня праздник — колпак сверху" : "", outfitOf(p).neck === "scarf" && !o.neck ? "на улице холодно — сам надел шарф" : ""].filter(Boolean).join(", ");
   return `<h2>Гардероб</h2><div class="card wardrobe">${row("head", "На голову")}${row("neck", "На шею")}${hint ? `<p class="muted wr-hint">${hint}</p>` : ""}</div>`;
