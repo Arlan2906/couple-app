@@ -37,10 +37,13 @@ async function api(path, { method = "GET", json, form, retries = method === "GET
   for (let i = 0; i <= retries; i++) {
     try {
       r = await fetch(path, { method, headers, body });
-      const asleep = [502, 503, 504].includes(r.status) || (r.ok && !(r.headers.get("content-type") || "").includes("json"));
+      const asleep = (method === "GET" ? [502, 503, 504] : [503]).includes(r.status) || (r.ok && !(r.headers.get("content-type") || "").includes("json"));
       if (!asleep) { data = await r.json().catch(() => ({})); lastErr = null; break; }
       lastErr = new Error("Сервер просыпается");
-    } catch (e) { lastErr = new Error("Нет связи с сервером"); }
+    } catch (e) {
+      lastErr = new Error("Нет связи с сервером");
+      if (method !== "GET") break;   // запрос мог дойти: повтор записал бы деньги или срыв дважды
+    }
     if (i < retries) await sleep(1200 * (i + 1));
   }
   if (lastErr) { lastErr.offline = true; toast(lastErr.message === "Нет связи с сервером" ? "Нет связи. Проверь интернет" : "Сервер ещё просыпается, попробуй через минуту"); throw lastErr; }
