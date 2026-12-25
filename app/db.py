@@ -210,6 +210,55 @@ class ContractBreach(Base):
     reminded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class Hideout(Base):
+    """«Спрятано на смене»: вещь, которую один спрятал для другого"""
+    __tablename__ = "hideouts"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    couple_id: Mapped[int] = mapped_column(ForeignKey("couples.id"), index=True)
+    author_id: Mapped[int] = mapped_column(BigInteger)
+    what: Mapped[str] = mapped_column(String(120))
+    place: Mapped[str] = mapped_column(String(200), default="")
+    hints: Mapped[str] = mapped_column(Text)                      # JSON-список подсказок
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    asked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # второй просит ещё подсказку
+    found_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    photo_file_id: Mapped[str | None] = mapped_column(String(256), nullable=True)
+
+
+class AgentRound(Base):
+    """«Двойной агент»: одна неделя. Пока end_date пустой — это приглашение"""
+    __tablename__ = "agent_rounds"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    couple_id: Mapped[int] = mapped_column(ForeignKey("couples.id"), index=True)
+    invited_by: Mapped[int] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    end_date: Mapped[date | None] = mapped_column(Date, nullable=True)   # воскресенье, когда угадываем
+    called: Mapped[bool] = mapped_column(Boolean, default=False)         # позвали угадывать
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class AgentTask(Base):
+    __tablename__ = "agent_tasks"
+    __table_args__ = (UniqueConstraint("round_id", "user_id"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    round_id: Mapped[int] = mapped_column(ForeignKey("agent_rounds.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(BigInteger)              # чьё задание
+    text: Mapped[str] = mapped_column(String(140))
+    swaps: Mapped[int] = mapped_column(Integer, default=0)
+    done: Mapped[bool] = mapped_column(Boolean, default=False)
+    refused: Mapped[bool] = mapped_column(Boolean, default=False)
+    guess: Mapped[str | None] = mapped_column(String(140), nullable=True)  # догадка второго
+
+
+class SideStatus(Base):
+    """«На своей стороне»: что человеку сейчас нужно. Одна строка на человека, без истории"""
+    __tablename__ = "side_statuses"
+    user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    couple_id: Mapped[int] = mapped_column(ForeignKey("couples.id"), index=True)
+    text: Mapped[str] = mapped_column(String(80))
+    set_at: Mapped[datetime] = mapped_column(DateTime)
+
+
 class SentLog(Base):
     """Какие рассылки уже ушли (защита от повторного запуска cron)"""
     __tablename__ = "sent_log"

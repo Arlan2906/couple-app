@@ -7,7 +7,7 @@ try { tg?.setHeaderColor?.("#FFDCE8"); tg?.setBackgroundColor?.("#FFDCE8"); tg?.
 const $ = (s, el = document) => el.querySelector(s);
 const view = $("#view");
 const START_TAB = new URLSearchParams(location.search).get("tab");
-const state = { me: null, tab: ["us", "pet", "wishes", "mood", "more", "notes", "goals", "bucket", "contracts"].includes(START_TAB) ? START_TAB : "us", wishSide: "mine" };
+const state = { me: null, tab: ["us", "pet", "wishes", "mood", "more", "notes", "goals", "bucket", "contracts", "hidden", "agent"].includes(START_TAB) ? START_TAB : "us", wishSide: "mine" };
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = (n) => `${Number(n || 0).toLocaleString("ru-RU")} ₸`;
@@ -37,10 +37,13 @@ async function api(path, { method = "GET", json, form, retries = method === "GET
   for (let i = 0; i <= retries; i++) {
     try {
       r = await fetch(path, { method, headers, body });
-      const asleep = [502, 503, 504].includes(r.status) || (r.ok && !(r.headers.get("content-type") || "").includes("json"));
+      const asleep = (method === "GET" ? [502, 503, 504] : [503]).includes(r.status) || (r.ok && !(r.headers.get("content-type") || "").includes("json"));
       if (!asleep) { data = await r.json().catch(() => ({})); lastErr = null; break; }
       lastErr = new Error("Сервер просыпается");
-    } catch (e) { lastErr = new Error("Нет связи с сервером"); }
+    } catch (e) {
+      lastErr = new Error("Нет связи с сервером");
+      if (method !== "GET") break;   // запрос мог дойти: повтор записал бы деньги или срыв дважды
+    }
     if (i < retries) await sleep(1200 * (i + 1));
   }
   if (lastErr) { lastErr.offline = true; toast(lastErr.message === "Нет связи с сервером" ? "Нет связи. Проверь интернет" : "Сервер ещё просыпается, попробуй через минуту"); throw lastErr; }
@@ -114,31 +117,31 @@ async function boot() {
   $("#tabs").hidden = false;
   highlightTab();
   updateBadges();
-  updateSubtitle();
   render();
 }
 
-function updateSubtitle() {
-  const c = state.me.couple;
-  $("#subtitle").textContent = c?.days_together
-    ? `Вместе ${c.days_together} ${plural(c.days_together, "день", "дня", "дней")}`
-    : `${state.me.name} и ${state.me.partner?.name ?? "…"}`;
+/* ---------- шапка: на «Мы» её заменяет рисованная сцена, в остальных разделах — название раздела ---------- */
+const HEADS = { pet: "Питомец", mood: "Как ты сегодня?", wishes: "Желания", more: "Ещё", notes: "Несказанное", goals: "Копилка", bucket: "Наши мечты", contracts: "Договоры", hidden: "Спрятано на смене", agent: "Двойной агент" };
+function setHead(sub = "") {
+  const us = state.tab === "us", more = isMoreSection(state.tab);
+  document.body.classList.toggle("on-us", us);
+  $("#title").textContent = HEADS[state.tab] || state.me.title;
+  $("#subtitle").textContent = sub;
+  $("#back").hidden = !more;
+  try { tg?.setHeaderColor?.(us ? ART.SKY[ART.phase(new Date().getHours(), isWinter())].top : "#FBE9EF"); } catch {}
 }
+const isWinter = (d = new Date()) => [11, 0, 1].includes(d.getMonth());
 
 /* ---------- навигация: 4 главные вкладки + «Ещё» ---------- */
 // Чтобы добавить новый раздел в меню «Ещё», допиши его сюда и добавь render-функцию в RENDERERS.
 const MORE_SECTIONS = [
-  { tab: "notes", icon: "letter", title: "Несказанное", desc: "То, что сложно сказать вслух" },
-  { tab: "goals", icon: "wallet", title: "Копилка", desc: "Копим вместе на цели" },
-  { tab: "bucket", icon: "check", title: "Мечты", desc: "Что хотим сделать вместе" },
-  { tab: "contracts", icon: "scroll", title: "Договоры", desc: "Челленджи со штрафами" },
+  { tab: "notes", title: "Несказанное", desc: "То, что сложно сказать вслух" },
+  { tab: "goals", title: "Копилка", desc: "Копим вместе на цели" },
+  { tab: "bucket", title: "Мечты", desc: "Что хотим сделать вместе" },
+  { tab: "contracts", title: "Договоры", desc: "Челленджи со штрафами" },
+  { tab: "hidden", title: "Спрятано", desc: "Прячем и ищем на смене" },
+  { tab: "agent", title: "Двойной агент", desc: "Тайные добрые задания" },
 ];
-const MORE_ICONS = {
-  letter: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>`,
-  wallet: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/></svg>`,
-  check: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>`,
-  scroll: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h7M9 14.5h7"/><circle cx="10.5" cy="18.2" r="1.3"/></svg>`,
-};
 const isMoreSection = (tab) => MORE_SECTIONS.some((x) => x.tab === tab);
 
 function highlightTab() {
@@ -161,29 +164,21 @@ document.querySelectorAll("#tabs button").forEach((b) =>
 if (tg?.BackButton && tg.isVersionAtLeast?.("6.1")) tg.BackButton.onClick(() => { haptic(); goTo("more"); });
 
 function renderMore() {
-  view.innerHTML = `
-    <h2>Ещё</h2>
-    <div class="more-grid">
-      ${MORE_SECTIONS.map((x) => `<button class="more-item ${x.tab === "notes" && state.me?.unread_notes ? "badge" : ""}" data-go="${x.tab}"><span class="mi">${MORE_ICONS[x.icon]}</span><b>${x.title}</b><small>${x.desc}</small></button>`).join("")}
-    </div>`;
+  const unread = state.me?.unread_notes || 0;
+  view.innerHTML = `<div class="more-grid">${MORE_SECTIONS.map((x) => `<button class="more-item mt-${x.tab}" data-go="${x.tab}">
+      <span class="mt-art">${ART.tile(x.tab)}</span><b>${x.title}</b><small>${x.tab === "notes" && unread ? `${unread} ${plural(unread, "новая записка", "новые записки", "новых записок")}` : x.desc}</small></button>`).join("")}</div>`;
   view.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => { haptic(); goTo(b.dataset.go); }));
 }
 
-// кнопка «← Ещё» вверху разделов из меню (в Telegram есть ещё и системная кнопка «Назад»)
-function backLink() {
-  if (!isMoreSection(state.tab)) return;
-  const a = document.createElement("button");
-  a.className = "back-link"; a.textContent = "← Ещё";
-  a.onclick = () => { haptic(); goTo("more"); };
-  view.prepend(a);
-}
+$("#back").onclick = () => { haptic(); goTo("more"); };
 
 const RENDERERS = { us: () => renderUs(), pet: () => renderPet(), wishes: () => renderWishes(), mood: () => renderMood(),
-  more: () => renderMore(), notes: () => renderNotes(), goals: () => renderGoals(), bucket: () => renderBucket(), contracts: () => renderContracts() };
+  more: () => renderMore(), notes: () => renderNotes(), goals: () => renderGoals(), bucket: () => renderBucket(), contracts: () => renderContracts(),
+  hidden: () => renderHidden(), agent: () => renderAgent() };
 
 async function render() {
   const fn = RENDERERS[state.tab] || renderUs;
-  try { await fn(); backLink(); } catch (e) { console.error(e); }
+  try { setHead($("#subtitle").textContent && state.headTab === state.tab ? $("#subtitle").textContent : ""); state.headTab = state.tab; await fn(); } catch (e) { console.error(e); }
 }
 
 /* ---------- связка пары ---------- */
@@ -267,8 +262,10 @@ function startTicker() {
     if (!el) return clearInterval(startTicker._t); // ушли с вкладки
     const v = togetherDiff(c);
     for (const [k, forms] of TICK_UNITS) {
-      $(`[data-u="${k}"]`, el).textContent = String(v[k]).padStart(k === "y" || k === "mo" || k === "d" ? 1 : 2, "0");
-      $(`[data-l="${k}"]`, el).textContent = plural(v[k], ...forms);
+      const big = k === "y" || k === "mo" || k === "d", u = $(`[data-u="${k}"]`, el), l = $(`[data-l="${k}"]`, el);
+      u.textContent = String(v[k]).padStart(big ? 1 : 2, "0");
+      if (l) l.textContent = plural(v[k], ...forms);
+      if (big) u.parentElement.hidden = !v[k];
     }
   };
   tick();
@@ -288,21 +285,25 @@ const scenePicker = (cur) => `
 async function renderUs() {
   const items = await api("/api/moments");
   const c = state.me.couple;
+  const part = (k) => `<span><b data-u="${k}">0</b> <i data-l="${k}"></i></span>`;
   const hero = c.days_together
-    ? `<div class="big">${c.days_together}</div><div class="lbl">${plural(c.days_together, "день", "дня", "дней")} вместе · с ${fmtDate(c.started_on)}${c.started_time ? `, ${c.started_time}` : ""}</div>
-       <div class="ticker" id="ticker">${TICK_UNITS.map((u) => `<div><b data-u="${u[0]}">0</b><span data-l="${u[0]}"></span></div>`).join("")}</div>
-       <button class="small" id="setDate">Изменить дату</button>`
-    : `<div class="lbl" style="font-size:17px">С какого дня вы вместе?</div><button class="small" id="setDate">Указать дату</button>`;
+    ? `<div class="h-num">${c.days_together}</div><div class="h-lbl">${plural(c.days_together, "день", "дня", "дней")} вместе</div>
+       <div class="h-tick" id="ticker">${part("y")}${part("mo")}${part("d")}<span class="h-clock"><b data-u="h">00</b>:<b data-u="mi">00</b>:<b data-u="s">00</b></span></div>
+       <button class="h-date" id="setDate">с ${fmtDate(c.started_on)}${c.started_time ? `, ${c.started_time}` : ""}</button>`
+    : `<div class="h-lbl">С какого дня вы вместе?</div><button class="h-date" id="setDate">Указать дату</button>`;
   const ms = c.milestone;
   const storyCount = items.filter((m) => m.scene).length;
   view.innerHTML = `
+    <section class="hero">${ART.hero(new Date().getHours(), isWinter())}<div class="h-text"><h1>${esc(state.me.title)}</h1>${hero}</div><div class="h-dog dogwrap st-happy" id="heroDog"></div></section>
+    <div id="side" class="side"></div>
     ${ms ? `<div class="milestone"><div class="ms-confetti">${"<i></i>".repeat(14)}</div><span class="ms-ico">${ICO.joy}</span><div><b>${esc(ms.text)}</b><small>С праздником вас. Сегодня и дом питомца нарядный</small></div></div>` : ""}
-    <div class="hero">${hero}</div>
     <button class="story-btn" id="story"><span class="sb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9.5 4.5 2.5-4.5 2.5z" fill="currentColor"/></svg></span><span class="grow"><b>Наш мультик</b><small>${storyCount ? `19 сцен + ${storyCount} ${plural(storyCount, "глава", "главы", "глав")} из ваших моментов` : "История о нас в 19 сценах"}</small></span><span class="sb-go">›</span></button>
     <h2>Наши моменты <small>${items.length || ""}</small></h2>
     ${items.length ? `<div class="timeline">${items.map(momentCard).join("")}</div>`
       : `<div class="empty">Добавьте первый момент — первое свидание, смешной случай, любое «помнишь?»</div>`}`;
   startTicker();
+  heroPet();
+  loadSide();
   $("#story").onclick = () => {
     haptic();
     try { sessionStorage.setItem("initData", tg?.initData || ""); } catch {}
@@ -314,7 +315,7 @@ async function renderUs() {
      <label>Время (по желанию — для точного счётчика)</label><input type="time" name="t" value="${c.started_time || ""}">`,
     async (f) => {
       await api("/api/couple", { method: "PATCH", json: { started_on: f.d.value, started_time: f.t.value || null } });
-      state.me = await api("/api/me"); updateSubtitle();
+      state.me = await api("/api/me");
     }
   );
   view.querySelectorAll("[data-scene-moment]").forEach((b) => (b.onclick = () => {
@@ -344,15 +345,173 @@ async function renderUs() {
   ));
 }
 
+// Кулик на главной: в той же одежде, что и на вкладке «Питомец»; нажмёшь — откроется его вкладка
+async function heroPet() {
+  const put = () => {
+    const box = $("#heroDog"), p = state.heroPet;
+    if (!box || !p || p.stage === "egg" || p.kind !== "dog") return;
+    box.innerHTML = dogSvg({ ...outfitOf(p), id: "hero" });
+    box.onclick = () => { haptic(); goTo("pet"); };
+  };
+  put();
+  const d = await api("/api/pet").catch(() => null);
+  if (d) { state.heroPet = d.pet; put(); }
+}
+
 const momentCard = (m) => `
-  <div class="card moment">
-    <div class="row between"><span class="date">${fmtDate(m.happened_on)}</span><button class="icon" data-del-moment="${m.id}">⋯</button></div>
-    <div class="t">${esc(m.title)}</div>
-    ${m.text ? `<div class="tx">${esc(m.text)}</div>` : ""}
-    ${m.photo ? `<img loading="lazy" src="${photoUrl(m.photo)}" alt="">` : ""}
-    <div class="row between mc-foot"><span class="muted">добавил(а) ${esc(m.author)}</span>
-      <button class="mc-scene ${m.scene ? "on" : ""}" data-scene-moment="${m.id}" data-scene="${m.scene || ""}">${m.scene ? `В мультике · ${SCENE_NAME[m.scene] || ""}` : "+ В мультик"}</button></div>
-  </div>`;
+  <article class="moment ${m.photo ? "with-photo" : ""}">
+    <time class="m-date"><b>${Number(m.happened_on.slice(8))}</b><span>${MONTHS[Number(m.happened_on.slice(5, 7)) - 1]}</span><small>${m.happened_on.slice(0, 4)}</small></time>
+    <div class="m-card">
+      ${m.photo ? `<img loading="lazy" src="${photoUrl(m.photo)}" alt="">` : ""}
+      <div class="row between m-head"><div class="t">${esc(m.title)}</div><button class="icon" data-del-moment="${m.id}" aria-label="Удалить момент">⋯</button></div>
+      ${m.text ? `<div class="tx">${esc(m.text)}</div>` : ""}
+      <div class="row between mc-foot"><span class="muted">добавил(а) ${esc(m.author)}</span>
+        <button class="mc-scene ${m.scene ? "on" : ""}" data-scene-moment="${m.id}" data-scene="${m.scene || ""}">${m.scene ? `Мультик: ${(SCENE_NAME[m.scene] || "").toLowerCase()}` : "В мультик"}</button></div>
+    </div>
+  </article>`;
+
+/* ---------- «На своей стороне»: что каждому сейчас нужно ---------- */
+const SIDE_PRESETS = ["Могу поболтать", "Хочу обнимашек", "Хочу выговориться", "Просто побудь рядом", "Хочу тишины", "На смене, отвечу позже"];
+const SIDE_REPLIES = { write: "Уже пишу", hug: "Обнимаю", later: "Напишу, когда освобожусь", near: "Я рядом, можно не отвечать" };
+const sideMem = {   // отклик помнит только этот телефон, второму мы об этом ничего не показываем
+  get: () => { try { return localStorage.getItem("sideKey"); } catch { return null; } },
+  set: (k) => { try { localStorage.setItem("sideKey", k); } catch {} },
+};
+async function loadSide() {
+  const d = await api("/api/side").catch(() => null);
+  if (d) { state.side = d; drawSide(); }
+}
+function drawSide() {
+  const box = $("#side"), d = state.side, p = state.me.partner.name;
+  if (!box || !d) return;
+  const t = d.partner, answered = t && sideMem.get() === t.key, later = t && state.sideLater === t.key;
+  box.innerHTML = `
+    ${t && !later ? `<div class="side-card"><div class="side-who">${esc(p)} сейчас на своей стороне</div><div class="side-text">«${esc(t.text)}»</div>
+      ${answered ? "" : `<div class="row"><button id="sideReply">Откликнуться</button><button class="ghost" id="sideLater">Оставить на потом</button></div>`}</div>` : ""}
+    <button class="side-me" id="sideMe"><span>${d.mine ? `Твоя сторона: <b>«${esc(d.mine)}»</b>` : "Сказать, что тебе сейчас нужно"}</span><i>${d.mine ? "Изменить" : "Выбрать"}</i></button>`;
+  $("#sideLater") && ($("#sideLater").onclick = () => { haptic(); state.sideLater = t.key; drawSide(); });
+  $("#sideReply") && ($("#sideReply").onclick = () => {
+    haptic();
+    openInfo(`<h3>Откликнуться</h3><p class="muted" style="margin:0 0 12px">${esc(p)} получит одно сообщение от бота</p>
+      <div class="pick-list">${Object.entries(SIDE_REPLIES).map(([k, v]) => `<button class="ghost" data-side-r="${k}">${v}</button>`).join("")}</div>`);
+    document.querySelectorAll("[data-side-r]").forEach((b) => (b.onclick = async () => {
+      b.disabled = true;
+      try { await api("/api/side/reply", { method: "POST", json: { reply: b.dataset.sideR } }); } catch { b.disabled = false; return; }
+      sideMem.set(t.key); $("#sheet").hidden = true; success(); toast(`${p} получит твой отклик`); drawSide();
+    }));
+  });
+  $("#sideMe").onclick = () => {
+    haptic();
+    const own = d.mine && !SIDE_PRESETS.includes(d.mine);
+    openSheet(`<h3>Твоя сторона</h3><p class="muted" style="margin:0 0 12px">${esc(p)} увидит это, когда откроет приложение. Уведомления не будет, через два дня статус исчезнет сам.</p>
+      <div class="chips">${SIDE_PRESETS.map((x) => `<label class="chip"><input type="radio" name="preset" value="${esc(x)}" ${d.mine === x ? "checked" : ""}><span>${esc(x)}</span></label>`).join("")}</div>
+      <label>Или своими словами</label><input name="own" maxlength="80" value="${own ? esc(d.mine) : ""}" placeholder="Хочу, чтобы меня рассмешили">
+      ${d.mine ? `<button type="button" class="link" id="sideClear">Убрать статус</button>` : ""}`,
+      async (f) => {
+        const text = f.own.value.trim() || f.preset.value;
+        if (!text) { toast("Выбери вариант или напиши свой"); throw new Error("empty"); }
+        state.side = await api("/api/side", { method: "PUT", json: { text } });
+      });
+    const f = $("#sheet form");
+    f.querySelectorAll("[name=preset]").forEach((r) => (r.onchange = () => (f.own.value = "")));
+    $("#sideClear") && ($("#sideClear").onclick = async () => {
+      try { state.side = await api("/api/side", { method: "PUT", json: { text: "" } }); } catch { return; }
+      $("#sheet").hidden = true; drawSide();
+    });
+  };
+}
+
+/* ---------- «Спрятано на смене» ---------- */
+async function renderHidden() {
+  const d = await api("/api/hidden"), p = state.me.partner.name;
+  const card = (h) => `
+    <div class="card hide">
+      <div class="hide-top"><span class="hide-art">${ART.tile("hidden")}</span>
+        <div class="grow"><div class="t">${h.mine ? esc(h.what) : `${esc(h.author)} что-то спрятал(а)`}</div>
+          <div class="muted">${h.mine ? (h.place ? `Лежит: ${esc(h.place)}` : `Ищет ${esc(p)}`) : "Что именно, узнаешь, когда найдёшь"}</div></div></div>
+      <ol class="hints">${h.hints.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+      ${h.asked ? `<div class="hide-ask">${h.mine ? `${esc(p)} просит ещё подсказку` : "Просьба отправлена, ждём подсказку"}</div>` : ""}
+      <div class="row g-act">${h.mine
+        ? `${h.can_hint ? `<button class="small ${h.asked ? "" : "ghost"}" data-hint="${h.id}">Дать подсказку</button>` : ""}<button class="small ghost" data-unhide="${h.id}">Забрать обратно</button>`
+        : `<button class="small" data-found="${h.id}">Нашлось</button>${h.asked ? "" : `<button class="small ghost" data-ask="${h.id}">Ещё подсказка</button>`}`}</div>
+    </div>`;
+  view.innerHTML = `
+    ${d.active.length ? d.active.map(card).join("") : `<div class="card first-run"><span class="fr-art">${ART.tile("hidden")}</span><p>Спрячь записку или конфету на работе и оставь подсказку. ${esc(p)} найдёт её в свою смену.</p><button id="hideFirst">Спрятать</button></div>`}
+    <p class="muted safe">Прячьте только в личных вещах, подальше от кухни и гостей.</p>
+    ${d.found.length ? `<h2>Нашлось <small>${d.found.length}</small></h2>${d.found.map((h) => `
+      <div class="card found">${h.photo ? `<img loading="lazy" src="${photoUrl(h.photo)}" alt="">` : ""}
+        <div class="t">${esc(h.what)}</div><div class="muted">${h.place ? `${esc(h.place)}, ` : ""}${fmtDate(h.found_at.slice(0, 10))}. Прятал(а) ${esc(h.author)}</div></div>`).join("")}` : ""}`;
+  const hide = () => openSheet(`
+    <h3>Спрятать</h3>
+    <label>Что прячешь</label><input name="what" maxlength="120" placeholder="Записка с шоколадкой" required>
+    <label>Где лежит (${esc(p)} не увидит, пока не найдёт)</label><input name="place" maxlength="200" placeholder="Карман твоего фартука">
+    <label>Подсказка</label><textarea name="hint" maxlength="300" placeholder="Там, куда ты суёшь руки, когда мёрзнешь" required></textarea>
+    <p class="muted" style="margin:8px 0 0">Только в личных вещах, подальше от кухни и гостей.</p>`,
+    async (f) => { await api("/api/hidden", { method: "POST", json: { what: f.what.value, place: f.place.value, hint: f.hint.value } }); setTimeout(() => toast(`${p} получит подсказку`), 300); });
+  $("#hideFirst") ? ($("#hideFirst").onclick = hide) : fab(hide);
+  view.querySelectorAll("[data-ask]").forEach((b) => (b.onclick = async () => {
+    b.disabled = true;
+    try { await api(`/api/hidden/${b.dataset.ask}/ask`, { method: "POST" }); } catch { b.disabled = false; return; }
+    success(); render();
+  }));
+  view.querySelectorAll("[data-hint]").forEach((b) => (b.onclick = () => openSheet(`<h3>Ещё подсказка</h3><label>Подсказка</label><textarea name="text" maxlength="300" required></textarea>`,
+    async (f) => { await api(`/api/hidden/${b.dataset.hint}/hint`, { method: "POST", json: { text: f.text.value } }); })));
+  view.querySelectorAll("[data-found]").forEach((b) => (b.onclick = () => openSheet(`<h3>Нашлось!</h3><label>Фото находки (по желанию)</label><input type="file" name="photo" accept="image/*">`,
+    async (f) => { await api(`/api/hidden/${b.dataset.found}/found`, { method: "POST", form: new FormData(f) }); success(); })));
+  view.querySelectorAll("[data-unhide]").forEach((b) => (b.onclick = async () => {
+    if (!(await confirmAsk(`Забрать обратно? ${p} узнает, что искать больше не нужно`))) return;
+    try { await api(`/api/hidden/${b.dataset.unhide}`, { method: "DELETE" }); } catch { return; }
+    render();
+  }));
+}
+
+/* ---------- «Двойной агент» ---------- */
+async function renderAgent() {
+  const d = await api("/api/agent"), p = state.me.partner.name;
+  const intro = (text, btns) => `<div class="card first-run"><span class="fr-art">${ART.tile("agent")}</span>${text}${btns}</div>`;
+  const rules = `<p>Кулик даст каждому тайное доброе задание на неделю. В воскресенье вы угадаете, что досталось другому.</p>`;
+  const act = (json) => api("/api/agent/task", { method: "POST", json });
+  const t = d.task, end = d.end ? shortDate(d.end) : "";
+  const result = (r) => r && (r.kind === "right" ? `<div class="ag-res ok"><b>Раскусил(а)!</b><span>${esc(p)} получил(а) задание «${esc(r.text)}»</span></div>`
+    : r.kind === "wrong" ? `<div class="ag-res"><b>Агент ушёл незамеченным</b><span>На самом деле было «${esc(r.text)}»</span></div>`
+    : `<div class="ag-res"><b>Это задание останется тайной</b><span>Кулик агентов не выдаёт</span></div>`);
+  let html = "";
+  if (d.state === "none") html = intro(rules, `<button data-ag="propose">Предложить неделю</button>`);
+  else if (d.state === "invited") html = d.by_me
+    ? intro(`<p>Ждём, согласится ли ${esc(p)}. Без согласия игра не начнётся.</p>`, `<button class="ghost" data-ag="cancel">Отозвать</button>`)
+    : intro(`<p><b>${esc(p)} зовёт в игру.</b></p>${rules}`, `<button data-ag="accept">Играю</button><button class="ghost" data-ag="cancel">В другой раз</button>`);
+  else if (d.state === "active") html = `
+    <div class="dossier ${t.done ? "is-done" : ""}"><span class="ds-art">${ART.tile("agent")}</span>
+      <div class="ds-l">${t.refused ? "Ты без задания" : "Твоё тайное задание"}</div>
+      <div class="ds-t">${t.refused ? `${esc(p)} об этом не узнает` : esc(t.text)}</div>
+      ${t.refused ? `<button data-task="back">Вернуть задание</button>`
+        : t.done ? `<button data-task="undone">Отменить отметку</button>` : `<button data-task="done">Выполнено</button>`}</div>
+    ${t.done || t.refused ? "" : `<div class="ag-more">${t.swaps ? `<button class="small ghost" data-task="swap">Заменить (ещё ${t.swaps})</button>` : ""}<button class="small ghost" id="agOwn">Придумать своё</button><button class="small ghost" data-task="refuse">Отказаться</button></div>`}
+    <p class="muted safe">Угадываем в воскресенье, ${end}. До этого ${esc(p)} видит только своё задание.</p>`;
+  else if (d.guess?.options.length) html = `
+    <div class="card guess"><span class="fr-art">${ART.tile("agent")}</span><h2>Какое задание получил(а) ${esc(p)}?</h2>
+      <div class="pick-list">${d.guess.options.map((o, i) => `<button class="ghost" data-guess="${i}">${esc(o)}</button>`).join("")}</div></div>`;
+  else html = `<div class="card guess"><span class="fr-art">${ART.tile("agent")}</span>${result(d.guess?.result) || `<p>Эта неделя закончилась без догадок.</p>`}
+      ${d.guess?.result ? `<p class="muted">Задание было одно. Всё остальное хорошее на этой неделе ${esc(p)} делал(а) от себя.</p>` : ""}
+      ${d.state === "guess" ? `<p class="muted">${esc(p)} ещё думает над твоим заданием.</p>` : `<button data-ag="propose">Предложить ещё неделю</button>`}</div>`;
+  view.innerHTML = html;
+  view.querySelectorAll("[data-ag]").forEach((b) => (b.onclick = async () => {
+    b.disabled = true;
+    try { await api(`/api/agent/${b.dataset.ag}`, { method: "POST" }); haptic(); } catch { b.disabled = false; return; }
+    render();
+  }));
+  view.querySelectorAll("[data-task]").forEach((b) => (b.onclick = async () => {
+    b.disabled = true;
+    try { await act({ action: b.dataset.task }); haptic(); } catch { b.disabled = false; return; }
+    render();
+  }));
+  $("#agOwn") && ($("#agOwn").onclick = () => openSheet(`<h3>Своё задание</h3><label>Что доброго сделаешь для ${esc(p)}</label><input name="text" maxlength="140" placeholder="Заварю чай до того, как попросит" required>`,
+    async (f) => { await act({ action: "own", text: f.text.value }); }));
+  view.querySelectorAll("[data-guess]").forEach((b) => (b.onclick = async () => {
+    try { await api("/api/agent/guess", { method: "POST", json: { text: d.guess.options[b.dataset.guess] } }); success(); } catch { return; }
+    render();
+  }));
+}
 
 /* ---------- Вишлисты ---------- */
 async function renderWishes() {
@@ -416,16 +575,15 @@ async function renderMood() {
       : `<div class="m-replies">${Object.entries(data.replies).map(([k, v]) => `<button class="small ghost" data-reply="${k}">${v}</button>`).join("")}</div>`
     : "";
   view.innerHTML = `
-    <h2>Как ты сегодня?</h2>
     <div class="card">
-      <div class="emojis">${MOODS.map((e) => `<button data-e="${e}" class="${mine?.emoji === e ? "on" : ""}">${e}</button>`).join("")}</div>
+      <div class="emojis">${MOODS.map((e) => `<button data-e="${e}" class="${mine?.emoji === e ? "on" : ""}">${ART.face(e)}<span>${ART.label(e)}</span></button>`).join("")}</div>
       <label>Пара слов (по желанию)</label>
       <div class="row"><input id="note" maxlength="300" value="${esc(mine?.note || "")}" placeholder="Устал(а) после смены…"><button id="save">${mine ? "Обновить" : "Отметить"}</button></div>
     </div>
     <div class="today-pair">
-      <div class="card"><div class="muted">Ты</div><div class="em">${mine ? esc(mine.emoji) : "·"}</div><div class="muted">${esc(mine?.note || "")}</div>
+      <div class="card"><div class="muted">Ты</div><div class="em">${mine ? ART.face(mine.emoji) : `<span class="no-face"></span>`}</div><div class="muted">${esc(mine?.note || "")}</div>
         ${mine?.reaction ? `<div class="m-reply warm">${esc(p)} ${esc(data.replied[mine.reaction] || "")}</div>` : ""}</div>
-      <div class="card"><div class="muted">${esc(p)}</div><div class="em">${theirs ? esc(theirs.emoji) : "·"}</div><div class="muted">${theirs ? esc(theirs.note) : "ещё не отметил(а)"}</div>${replyBox}</div>
+      <div class="card"><div class="muted">${esc(p)}</div><div class="em">${theirs ? ART.face(theirs.emoji) : `<span class="no-face"></span>`}</div><div class="muted">${theirs ? esc(theirs.note) : "ещё не отметил(а)"}</div>${replyBox}</div>
     </div>
     <button class="cal-toggle" id="calToggle"><span class="ct-ico">${CAL_ICO}</span><span class="grow"><b>История настроения</b><small>Календарь: что было и когда</small></span><span class="ct-chev ${moodCal.open ? "open" : ""}">›</span></button>
     <div id="cal" class="card cal" ${moodCal.open ? "" : "hidden"}></div>`;
@@ -435,7 +593,7 @@ async function renderMood() {
     view.querySelectorAll("[data-e]").forEach((x) => x.classList.toggle("on", x === b));
   }));
   $("#save").onclick = async () => {
-    if (!picked) return toast("Выбери смайлик");
+    if (!picked) return toast("Выбери мордочку");
     await api("/api/moods/today", { method: "PUT", json: { emoji: picked, note: $("#note").value } });
     success(); toast(`${p} увидит`); render();
   };
@@ -473,7 +631,7 @@ async function drawCal(moodData) {
   for (let d = 1; d <= daysIn; d++) {
     const iso = `${cur}-${pad(d)}`, e = data.days[iso];
     cells.push(`<button class="cd ${iso === today ? "today" : ""} ${e ? "has" : ""} ${iso > today ? "future" : ""}" data-day="${iso}" ${e ? "" : "disabled"}>
-      <span class="n">${d}</span><span class="es"><i>${esc(e?.me?.emoji || "")}</i><i>${esc(e?.partner?.emoji || "")}</i></span></button>`);
+      <span class="n">${d}</span><span class="es"><i>${e?.me ? ART.face(e.me.emoji) : ""}</i><i>${e?.partner ? ART.face(e.partner.emoji) : ""}</i></span></button>`);
   }
   const marked = Object.keys(data.days).length;
   box.innerHTML = `
@@ -487,7 +645,7 @@ async function drawCal(moodData) {
     const e = data.days[b.dataset.day];
     const part = (who, x, other) => `
       <div class="day-mood">
-        <div class="dm-em">${x ? esc(x.emoji) : "·"}</div>
+        <div class="dm-em">${x ? ART.face(x.emoji) : `<span class="no-face"></span>`}</div>
         <div class="grow"><b>${esc(who)}</b><div class="muted">${x ? (x.note ? esc(x.note) : "без слов") : "не отметил(а)"}</div>
         ${x?.reaction ? `<div class="m-reply warm">${esc(other)} ${esc(moodData.replied[x.reaction] || "")}</div>` : ""}</div>
       </div>`;
@@ -499,7 +657,7 @@ async function drawCal(moodData) {
 async function renderGoals() {
   const goals = await api("/api/goals");
   const open = goals.filter((g) => !g.closed), closed = goals.filter((g) => g.closed);
-  view.innerHTML = (open.length ? `<h2>Копим вместе</h2>${open.map(goalCard).join("")}`
+  view.innerHTML = (open.length ? `${open.map(goalCard).join("")}`
     : `<div class="empty">Заведите цель — поездка, подарок, что угодно. Отмечайте, кто сколько отложил.</div>`)
     + (closed.length ? `<details class="ct-hist goals-closed"><summary>Закрытые цели · ${closed.length}</summary>${closed.map(goalCard).join("")}</details>` : "");
   view.querySelectorAll("[data-close-goal]").forEach((b) => (b.onclick = async () => {
@@ -528,12 +686,12 @@ async function renderGoals() {
 
 const goalCard = (g) => `
   <div class="card goal">
-    <div class="row between"><div class="t">${esc(g.title)}</div><button class="icon" data-del-goal="${g.id}">⋯</button></div>
-    <div class="bar"><i style="width:${g.percent}%"></i></div>
-    <div class="row between"><span class="sum">${money(g.total)} <span class="muted">из ${money(g.target)}</span></span><span class="progress-line">${g.percent}%</span></div>
-    <div class="who muted">${Object.entries(g.by_user).map(([n, s]) => `${esc(n)}: ${money(s)}`).join(" · ") || "пока никто не внёс"}</div>
+    <div class="g-main">${ART.jar(g.percent, g.id)}
+      <div class="grow"><div class="row between"><div class="t">${esc(g.title)}</div><button class="icon" data-del-goal="${g.id}" aria-label="Удалить цель">⋯</button></div>
+        <div class="g-sum">${money(g.total)}</div><div class="muted">${g.percent}% из ${money(g.target)}</div>
+        <div class="who muted">${Object.entries(g.by_user).map(([n, v]) => `<span>${esc(n)} <b>${money(v)}</b></span>`).join("") || "пока никто не внёс"}</div></div></div>
     ${(g.history || []).filter((h) => h.note).slice(0, 3).map((h) => `<div class="goal-note muted"><span>${h.amount > 0 ? "+" : "−"}${money(Math.abs(h.amount))}</span> ${esc(h.note)}</div>`).join("")}
-    <div class="row" style="margin-top:12px">${g.closed ? `<button class="small ghost" data-close-goal="${g.id}" data-reopen="1">Вернуть цель</button>` : `<button class="small" data-dep="${g.id}">+ Пополнить</button><button class="small ghost" data-dep="${g.id}" data-sign="-">− Снять</button><button class="small ghost" data-close-goal="${g.id}">Закрыть</button>`}</div>
+    <div class="row g-act">${g.closed ? `<button class="small ghost" data-close-goal="${g.id}" data-reopen="1">Вернуть цель</button>` : `<button class="small" data-dep="${g.id}">Пополнить</button><button class="small ghost" data-dep="${g.id}" data-sign="-">Снять</button><button class="small ghost" data-close-goal="${g.id}">Закрыть</button>`}</div>
   </div>`;
 
 /* ---------- Договоры ---------- */
@@ -567,6 +725,16 @@ const readDest = (f) => f.goal.value === "new"
   ? { new_title: f.ng_title.value, new_target: Number(f.ng_target.value) || null }
   : { goal_id: f.goal.value ? Number(f.goal.value) : null };
 
+// каждый день договора — точка: прошёл чисто, сорвался, сегодня, впереди
+function ctDots(c) {
+  if (!c.total_days || c.total_days > 124) return "";
+  const t0 = Date.parse(c.start), bad = new Set(c.breaches.map((b) => Math.round((Date.parse(b.day) - t0) / 864e5) + 1));
+  return `<div class="ct-dots" role="img" aria-label="Прошло ${c.day_no} из ${c.total_days} дней">${Array.from({ length: c.total_days }, (_, i) => {
+    const n = i + 1;
+    return `<i class="${bad.has(n) ? "bad" : n < c.day_no || (n === c.day_no && c.state !== "active") ? "ok" : ""}${n === c.day_no && c.state === "active" ? " now" : ""}"></i>`;
+  }).join("")}</div>`;
+}
+
 function contractCard(c) {
   const pct = c.total_days ? Math.round((c.day_no * 100) / c.total_days) : 0;
   const unpaid = c.breaches.filter((b) => !b.paid);
@@ -581,11 +749,10 @@ function contractCard(c) {
       <span class="ct-state">${CT_STATE[c.state]}</span>${c.can_delete ? `<button class="icon" data-ct-del="${c.id}" aria-label="Удалить договор">⋯</button>` : ""}</div>
     <div class="ct-who muted">Участник <b>${esc(c.participant)}</b> · контролёр <b>${esc(c.controller)}</b></div>
     <div class="row between ct-days"><span>${days}</span><span class="muted">${left}</span></div>
-    <div class="bar"><i style="width:${pct}%"></i></div>
+    ${ctDots(c) || `<div class="bar"><i style="width:${pct}%"></i></div>`}
     <div class="muted">${fmtDate(c.start)} — ${fmtDate(c.end)}</div>
     <div class="ct-grid">
       <div><b>${c.clean_days}</b><span>${plural(c.clean_days, "день", "дня", "дней")} без срыва</span></div>
-      <div><b>${c.state === "active" ? c.days_left : c.state === "upcoming" ? c.total_days : 0}</b><span>${c.state === "upcoming" ? "дней в договоре" : "дней осталось"}</span></div>
       <div class="${c.fines_unpaid ? "bad" : ""}"><b>${money0(c.fines_total)}</b><span>штрафов</span></div>
     </div>
     ${c.fines_total ? `<div class="muted ct-paidline">Внесено в копилку ${money0(c.fines_paid)} из ${money0(c.fines_total)}</div>` : ""}
@@ -615,7 +782,7 @@ function contractCard(c) {
 
 async function renderContracts() {
   const d = await api("/api/contracts");
-  view.innerHTML = d.contracts.length ? `<h2>Договоры <small>${d.contracts.filter((c) => c.state === "active").length} идёт</small></h2>${d.contracts.map(contractCard).join("")}`
+  view.innerHTML = d.contracts.length ? d.contracts.map(contractCard).join("")
     : `<div class="empty">Договор — это челлендж на двоих: что-то не делаем до даты, за срыв платим штраф в копилку, за победу — награда.</div>
        <div class="card ct-first"><div class="ct-title">Без газировки до Рамадана</div>
          <div class="muted" style="margin:4px 0 12px">11 дек 2026 — 8 фев 2027. Газировка, сладкие чаи и лимонады под запретом, штрафы 5 000 ₸ и дальше ×2, награда — ужин в «Жижиг Галнаш».</div>
@@ -695,7 +862,6 @@ async function renderBucket() {
   const items = await api("/api/bucket");
   const done = items.filter((i) => i.done).length;
   view.innerHTML = `
-    <h2>Наши мечты <small>${items.length ? `${done} из ${items.length}` : ""}</small></h2>
     ${items.length ? items.map(bucketCard).join("") : `<div class="empty">Что вы хотите сделать вместе? Прыгнуть с парашютом, встретить рассвет в горах…</div>`}`;
   view.querySelectorAll("[data-toggle]").forEach((b) => (b.onclick = async () => {
     const item = items.find((i) => i.id === Number(b.dataset.toggle));
@@ -709,6 +875,7 @@ async function renderBucket() {
     if (!(await confirmAsk("Удалить мечту?"))) return;
     await api(`/api/bucket/${b.dataset.delBucket}`, { method: "DELETE" }); render();
   }));
+  setHead(items.length ? `Сбылось ${done} из ${items.length}` : "");
   fab(() => openSheet(`
     <h3>Новая мечта</h3>
     <label>Что хотим сделать вместе</label><input name="title" maxlength="200" placeholder="Встретить рассвет на Кок-Тобе" required>`,
@@ -1024,7 +1191,6 @@ async function renderNotes() {
   const list = state.notesSide === "inbox" ? data.inbox : data.sent;
   const unread = data.inbox.filter((n) => !n.read).length;
   view.innerHTML = `
-    <h2>Несказанное</h2>
     <p class="muted intro">То, что сложно сказать вслух: благодарность, переживание или то, что давно хотелось обсудить. Записку увидит только ${esc(p)}.</p>
     <div class="seg"><button data-nside="inbox" class="${state.notesSide === "inbox" ? "on" : ""}">Мне${unread ? ` · ${unread}` : ""}</button><button data-nside="sent" class="${state.notesSide === "sent" ? "on" : ""}">Мои</button></div>
     <div style="margin-top:10px">
@@ -1062,6 +1228,7 @@ function inboxNote(n, p) {
   if (!n.read) return `
     <div class="card note sealed">
       <div class="row between"><span class="tag">${esc(n.kind_name)}</span><span class="muted">${noteDate(n.created_at)}</span></div>
+      <div class="seal-art">${ART.tile("notes")}</div>
       <div class="seal">Тебе записка</div>
       <button style="width:100%" data-open="${n.id}">Открыть</button>
     </div>`;
