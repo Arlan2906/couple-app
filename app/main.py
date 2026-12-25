@@ -17,6 +17,7 @@ from .notes import router as notes_router
 from .house import router as house_router
 from .kulik import router as kulik_router
 from .contracts import router as contracts_router, cron_router as contracts_cron_router, seed_first, tick as contracts_tick
+from .play import router as play_router, tick as play_tick
 from .bot import bot, dp, setup_bot
 from .db import init_db
 
@@ -59,6 +60,7 @@ async def contracts_loop() -> None:
         await asyncio.sleep(30 * 60)
         try:
             await contracts_tick()
+            await play_tick()
         except Exception as e:
             log.warning("contracts_tick: %s", e)
 
@@ -152,6 +154,7 @@ app.include_router(house_router)
 app.include_router(kulik_router)
 app.include_router(contracts_router)
 app.include_router(contracts_cron_router)
+app.include_router(play_router)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
