@@ -489,7 +489,7 @@ async function renderAgent() {
     ${t.done || t.refused ? "" : `<div class="ag-more">${t.swaps ? `<button class="small ghost" data-task="swap">Заменить (ещё ${t.swaps})</button>` : ""}<button class="small ghost" id="agOwn">Придумать своё</button><button class="small ghost" data-task="refuse">Отказаться</button></div>`}
     <p class="muted safe">Угадываем в воскресенье, ${end}. До этого ${esc(p)} видит только своё задание.</p>`;
   else if (d.guess?.options.length) html = `
-    <div class="card guess"><span class="fr-art">${ART.tile("agent")}</span><h2>Какое задание было у ${esc(p)}?</h2>
+    <div class="card guess"><span class="fr-art">${ART.tile("agent")}</span><h2>Какое задание получил(а) ${esc(p)}?</h2>
       <div class="pick-list">${d.guess.options.map((o, i) => `<button class="ghost" data-guess="${i}">${esc(o)}</button>`).join("")}</div></div>`;
   else html = `<div class="card guess"><span class="fr-art">${ART.tile("agent")}</span>${result(d.guess?.result) || `<p>Эта неделя закончилась без догадок.</p>`}
       ${d.guess?.result ? `<p class="muted">Задание было одно. Всё остальное хорошее на этой неделе ${esc(p)} делал(а) от себя.</p>` : ""}

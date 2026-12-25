@@ -1221,3 +1221,5 @@ button.link { background: none; color: var(--accent); padding: 12px 0 0; }
 .ag-more { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
 .guess { padding: 20px 16px; } .guess h2 { display: block; text-align: center; margin: 0 0 14px; } .guess > button { width: 100%; } .guess > p { text-align: center; }
 .ag-res { text-align: center; } .ag-res b { display: block; font-family: var(--display); font-size: 27px; line-height: 1.1; } .ag-res.ok b { color: var(--pine); } .ag-res span { display: block; margin-top: 6px; font-weight: 600; }
+/* у Alegreya цифры старого стиля: в суммах нули выглядят мелкими */
+.g-sum, .ct-grid b { font-family: "Nunito", sans-serif; font-weight: 800; letter-spacing: -.02em; } .g-sum { font-size: 25px; } .ct-grid b { font-size: 23px; }
